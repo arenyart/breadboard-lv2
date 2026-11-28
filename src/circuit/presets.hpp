@@ -13,7 +13,7 @@ struct BreadboardPreset {
     const char* netlist;
 };
 
-constexpr size_t kNumPresets = 8;
+constexpr size_t kNumPresets = 13;
 
 inline const BreadboardPreset* getPresets() {
     static const BreadboardPreset kPresets[kNumPresets] = {
@@ -217,7 +217,193 @@ inline const BreadboardPreset* getPresets() {
             "W:W9:B29,OUT:green"
         },
 
-        // 7: Blank Breadboard (Bypass Jumper)
+        // 7: Big Muff Pi (3-Stage Sustaining Fuzz + Iconic Mid-Scoop Tone Stack)
+        {
+            "Big Muff Pi (Fuzz + Scoop Tone)",
+            "Big Muff Pi",
+            "Wall-of-sound violin-sustain 2N5088 Muff fuzz with feedback diode clipping, iconic passive mid-scoop Tone stack (39k/3.9nF vs 22k/10nF), and recovery stage.",
+            {"Sustain", "Volume", "Tone", "Aux 4"},
+            {0.80f, 0.65f, 0.55f, 0.50f},
+            "W:W1:IN,A2:orange;"
+            "C:C1:B2,B4:100n;"
+            "W:W2:A5,GN5:black;"
+            "P:P1:B5,B6,B4:100k:1,A;"
+            "R:R1:C6,C8:10k;"
+            "Q:Q1:E10,E8,E9:2N5088;"
+            "R:R2:A10,VP10:10k;"
+            "R:R3:B10,B8:470k;"
+            "R:R4:D8,GN8:100k;"
+            "R:R5:A9,GN9:150;"
+            "C:C2:C10,C12:100n;"
+            "R:R6:D12,D13:10k;"
+            "Q:Q2:E15,E13,E14:2N5088;"
+            "R:R7:A15,VP15:10k;"
+            "R:R8:B15,B13:470k;"
+            "R:R9:A14,GN14:100;"
+            "W:W3:C13,F13:blue;"
+            "W:W4:D15,F15:blue;"
+            "C:C3:G15,G17:100n;"
+            "D:D1:H17,H13:1N4148;"
+            "D:D2:I13,I17:1N4148;"
+            "C:C4:J15,J13:470p;"
+            "C:C5:C15,C18:100n;"
+            "C:C6:B18,B21:3.9n;"
+            "R:R10:A21,GN21:39k;"
+            "R:R11:D18,D19:22k;"
+            "C:C7:A19,GN19:10n;"
+            "P:P3:C19,C20,C21:100k:3,B;"
+            "C:C8:D20,D23:100n;"
+            "Q:Q3:E25,E23,E24:2N5088;"
+            "R:R12:A23,VP23:470k;"
+            "R:R13:B23,GN23:100k;"
+            "R:R14:A25,VP25:10k;"
+            "R:R15:A24,GN24:1.8k;"
+            "C:C9:C25,C27:100n;"
+            "W:W5:A28,GN28:black;"
+            "P:P2:D28,D29,D27:100k:2,A;"
+            "W:W6:C29,OUT:green"
+        },
+
+        // 8: Crybaby Inductor Wah (500mH Active RLC Miller-Sweep Wah)
+        {
+            "Crybaby Inductor Wah (500mH)",
+            "Crybaby Wah",
+            "Authentic active inductor wah using a 500mH coil and Miller-effect sweep capacitor. Map Pot 1 (Wah) to an expression pedal or MIDI CC in MODEP, or dial in a cocked-wah tone!",
+            {"Wah", "Volume", "Q Res", "Aux 4"},
+            {0.55f, 0.75f, 0.70f, 0.50f},
+            "W:W1:IN,A2:orange;"
+            "R:R1:B2,B5:22k;"
+            "C:C1:C5,C8:10n;"
+            "Q:Q1:E10,E8,E9:2N3904;"
+            "R:R2:A10,VP10:22k;"
+            "R:R3:A9,GN9:390;"
+            "W:W2:C10,C13:yellow;"
+            "Q:Q2:E15,E13,E14:2N3904;"
+            "W:W3:A15,VP15:red;"
+            "R:R4:A14,GN14:10k;"
+            "W:W4:D14,F14:blue;"
+            "L:L1:D8,F8:500m;"
+            "R:R5:G14,G8:470k;"
+            "R:R6:H8,GNB8:100k;"
+            "C:C2:I8,GNB9:4.7u;"
+            "R:R7:B8,B11:15k;"
+            "P:P3:G10,G11,G12:100k:3,B;"
+            "W:W5:C11,F11:blue;"
+            "W:W6:H10,H8:purple;"
+            "W:W7:H11,H12:yellow;"
+            "W:W8:J14,J17:yellow;"
+            "W:W9:J19,GNB19:black;"
+            "P:P1:G17,G18,G19:100k:1,A;"
+            "C:C3:A8,A18:10n;"
+            "W:W10:B18,F18:orange;"
+            "C:C4:B14,B23:220n;"
+            "W:W11:A24,GN24:black;"
+            "P:P2:D24,D26,D23:100k:2,A;"
+            "W:W12:C26,OUT:green"
+        },
+
+        // 9: Green Ringer Octave-Up (Phase Splitter + Full-Wave 1N34A Frequency Doubler)
+        {
+            "Green Ringer Octave-Up (1N34A)",
+            "Octave-Up",
+            "Classic Dan Armstrong analog octave-up doubler: 2N5088 phase splitter feeding a full-wave 1N34A Germanium rectifier with clean/octave Mix. Play high up the neck with neck pickup!",
+            {"Drive", "Volume", "Oct Mix", "Aux 4"},
+            {0.80f, 0.70f, 0.85f, 0.50f},
+            "W:W1:IN,A2:orange;"
+            "W:W2:A3,GN3:black;"
+            "P:P1:B3,B4,B2:50k:1,A;"
+            "C:C1:C4,C6:100n;"
+            "Q:Q1:E8,E6,E7:2N5088;"
+            "R:R1:A6,VP6:470k;"
+            "R:R2:B6,GN6:100k;"
+            "R:R3:A8,VP8:10k;"
+            "R:R4:A7,GN7:1.5k;"
+            "C:C3:C8,C12:100n;"
+            "Q:Q2:E14,E12,E13:2N5088;"
+            "R:R5:A12,VP12:470k;"
+            "R:R6:B12,GN12:470k;"
+            "R:R7:A14,VP14:10k;"
+            "R:R8:A13,GN13:10k;"
+            "C:C4:C14,C17:2.2u;"
+            "R:R9:D17,GN17:22k;"
+            "D:D1:B17,B20:1N34A;"
+            "W:W3:D13,F13:blue;"
+            "C:C5:G13,G16:2.2u;"
+            "R:R12:G16,G17:10k;"
+            "R:R10:H17,GNB17:22k;"
+            "D:D2:I17,I20:1N34A;"
+            "W:W4:E20,F20:purple;"
+            "R:R11:A20,GN20:47k;"
+            "C:C6:C20,GN21:1n;"
+            "C:C7:D20,D24:100n;"
+            "W:W5:J16,J22:yellow;"
+            "W:W6:F22,E22:blue;"
+            "P:P3:C22,C23,C24:100k:3,B;"
+            "W:W7:B23,B26:yellow;"
+            "W:W8:A27,GN27:black;"
+            "P:P2:C27,C29,C26:100k:2,A;"
+            "W:W9:B29,OUT:green"
+        },
+
+        // 10: Dallas Rangemaster Treble Booster (AC128 PNP Germanium)
+        {
+            "Dallas Rangemaster (AC128 Ge)",
+            "Rangemaster",
+            "Iconic 1960s PNP Germanium Treble Booster with continuous Range control (CCW = classic bright 4.7nF treble bite, CW = fat full-range Ge boost).",
+            {"Boost", "Aux 2", "Range", "Aux 4"},
+            {0.75f, 0.50f, 0.15f, 0.50f},
+            "W:W1:IN,A2:orange;"
+            "C:C1:B2,B8:4.7n;"
+            "C:C2:C2,C4:47n;"
+            "P:P3:D4,D5,D8:50k:3,B;"
+            "W:W2:A4,A5:yellow;"
+            "Q:Q1:E10,E8,E9:AC128;"
+            "R:R1:A8,VP8:68k;"
+            "R:R2:D8,GN8:470k;"
+            "R:R3:A9,VP9:1.8k;"
+            "C:C3:B9,VP10:47u;"
+            "R:R4:A10,GN10:10k;"
+            "C:C4:C10,C18:10n;"
+            "W:W3:A19,GN19:black;"
+            "P:P1:D19,D21,D18:100k:1,A;"
+            "W:W4:C21,OUT:green"
+        },
+
+        // 11: 3-Band Amp Tone Stack + Preamp (Bass / Mid / Treble / Level)
+        {
+            "3-Band Amp Tone Stack (TMB)",
+            "Amp Tone TMB",
+            "Classic Fender/Marshall passive Bass-Mid-Treble tone stack with TL072 recovery preamp using all 4 knobs. Great for sculpting pedals or building an amp-in-a-box!",
+            {"Bass", "Mid", "Treble", "Level"},
+            {0.55f, 0.50f, 0.60f, 0.65f},
+            "W:W1:IN,A2:orange;"
+            "R:R3:B2,B6:33k;"
+            "C:C1:C2,C12:470p;"
+            "C:C2:C6,C9:22n;"
+            "C:C3:D6,D10:22n;"
+            "W:W2:E10,F10:blue;"
+            "W:W3:J9,GNB9:black;"
+            "P:P2:G9,G10,G11:25k:2,B;"
+            "W:W4:H10,H11:yellow;"
+            "P:P1:B10,B11,B9:250k:1,A;"
+            "P:P3:D11,D13,D12:250k:3,B;"
+            "C:C4:C13,C18:100n;"
+            "R:R1:A20,VP20:10k;"
+            "R:R2:B20,GN20:10k;"
+            "C:C0:C20,GN21:10u;"
+            "R:R4:D18,D20:1M;"
+            "O:U1:E18,E22,E24:TL072;"
+            "R:R5:B22,B24:47k;"
+            "R:R6:F22,F20:6.8k;"
+            "W:W5:D22,F22:blue;"
+            "C:C5:G20,GNB20:2.2u;"
+            "C:C6:C24,C26:1u;"
+            "W:W6:A27,GN27:black;"
+            "P:P4:D27,D29,D26:100k:4,A;"
+            "W:W7:C29,OUT:green"
+        },
+
+        // 12: Blank Breadboard (Bypass Jumper)
         {
             "Blank Breadboard (Bypass Wire)",
             "Blank Board",

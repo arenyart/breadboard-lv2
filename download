@@ -1,5 +1,0 @@
-build/
-*.o
-*.so
-*.d
-.DS_Store
