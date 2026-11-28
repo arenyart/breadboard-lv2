@@ -34,24 +34,39 @@ The DSP engine (`src/circuit/`) solves the exact electrical circuit on the bread
 
 ---
 
-## Building & Installing on MODEP (Raspberry Pi)
+## Building & Installing on MODEP (Raspberry Pi / Pi 400)
 
-### Option A: Use the Pre-Cross-Compiled `aarch64` Bundle (64-bit Raspberry Pi OS / Patchbox OS)
+Check your Pi's architecture first with `uname -m` (Patchbox OS Bullseye is often 32-bit `armv7l`/`armhf`; Bookworm/64-bit Pi OS is `aarch64`):
+
+### Option A: Use a Pre-Cross-Compiled Bundle (`aarch64` or `armhf`)
+
+Both cross-compiled bundles require only `GLIBC <= 2.29` and `GLIBCXX <= 3.4.21` (compatible with Raspberry Pi OS / Patchbox OS Bullseye, Bookworm, and newer).
 
 ```bash
-make aarch64
-# Copy to your Raspberry Pi running MODEP:
-scp -r build/aarch64/breadboard.lv2 patch@patchbox.local:/tmp/
-ssh patch@patchbox.local "sudo rm -rf /var/modep/lv2/breadboard.lv2 && sudo cp -r /tmp/breadboard.lv2 /var/modep/lv2/ && sudo systemctl restart modep-mod-host modep-mod-ui"
+# On 64-bit Raspberry Pi OS / Patchbox OS (uname -m == aarch64):
+sudo rm -rf /var/modep/lv2/breadboard.lv2
+sudo cp -r build/aarch64/breadboard.lv2 /var/modep/lv2/
+
+# On 32-bit Raspberry Pi OS / Patchbox OS (uname -m == armv7l):
+sudo rm -rf /var/modep/lv2/breadboard.lv2
+sudo cp -r build/armhf/breadboard.lv2 /var/modep/lv2/
+
+sudo systemctl restart modep-mod-host modep-mod-ui
 ```
 
-### Option B: Build Natively on Raspberry Pi or Linux x86_64
+### Option B: Build Natively on Raspberry Pi (Always Matches System glibc)
 
 ```bash
 sudo apt-get install build-essential pkg-config lv2-dev python3
 make
 sudo make install LV2DIR=/var/modep/lv2
 sudo systemctl restart modep-mod-host modep-mod-ui
+```
+
+### Troubleshooting on MODEP
+If MODEP reports an error when adding the pedal, check the exact `mod-host` log on your Pi:
+```bash
+sudo journalctl -u modep-mod-host -n 40 --no-pager
 ```
 
 ### Running Tests

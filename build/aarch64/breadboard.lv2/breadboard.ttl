@@ -5,6 +5,7 @@
 @prefix patch: <http://lv2plug.in/ns/ext/patch#> .
 @prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rsz:   <http://lv2plug.in/ns/ext/resize-port#> .
 @prefix state: <http://lv2plug.in/ns/ext/state#> .
 @prefix units: <http://lv2plug.in/ns/extensions/units#> .
 @prefix urid:  <http://lv2plug.in/ns/ext/urid#> .
@@ -47,6 +48,7 @@
         atom:bufferType atom:Sequence ;
         atom:supports patch:Message ;
         lv2:designation lv2:control ;
+        rsz:minimumSize 16384 ;
         lv2:index 2 ;
         lv2:symbol "control" ;
         lv2:name "Control" ;
@@ -55,6 +57,7 @@
         atom:bufferType atom:Sequence ;
         atom:supports patch:Message ;
         lv2:designation lv2:control ;
+        rsz:minimumSize 16384 ;
         lv2:index 3 ;
         lv2:symbol "notify" ;
         lv2:name "Notify" ;

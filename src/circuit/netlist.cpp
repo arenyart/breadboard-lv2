@@ -92,6 +92,17 @@ double siMultiplier(char c) {
     }
 }
 
+int parseSmallInt(const char* s) {
+    if (!s || !*s) return -1;
+    int val = 0;
+    for (const char* p = s; *p; ++p) {
+        if (*p < '0' || *p > '9') return -1;
+        val = val * 10 + (*p - '0');
+        if (val > 10000) return -1;
+    }
+    return val;
+}
+
 } // namespace
 
 bool parseEngineeringValue(const std::string& raw, double& out_val) {
@@ -159,14 +170,14 @@ int parseBreadboardHole(const std::string& raw) {
     if (h.rfind("VPB", 0) == 0 || h.rfind("VP", 0) == 0) {
         size_t off = (h.rfind("VPB", 0) == 0) ? 3 : 2;
         if (off >= h.size()) return kStripVCC;
-        int col = std::atoi(h.c_str() + off);
+        int col = parseSmallInt(h.c_str() + off);
         if (col >= 1 && col <= 30) return kStripVCC;
         return -1;
     }
     if (h.rfind("GNB", 0) == 0 || h.rfind("GN", 0) == 0) {
         size_t off = (h.rfind("GNB", 0) == 0) ? 3 : 2;
         if (off >= h.size()) return kStripGND;
-        int col = std::atoi(h.c_str() + off);
+        int col = parseSmallInt(h.c_str() + off);
         if (col >= 1 && col <= 30) return kStripGND;
         return -1;
     }
@@ -174,10 +185,7 @@ int parseBreadboardHole(const std::string& raw) {
     // Main breadboard matrix: A1..E30 (top strips), F1..J30 (bottom strips)
     char row = h[0];
     if (row >= 'A' && row <= 'J' && h.size() >= 2) {
-        for (size_t i = 1; i < h.size(); ++i) {
-            if (!std::isdigit(static_cast<unsigned char>(h[i]))) return -1;
-        }
-        int col = std::atoi(h.c_str() + 1);
+        int col = parseSmallInt(h.c_str() + 1);
         if (col < 1 || col > 30) return -1;
         if (row <= 'E') return kTopStripBase + (col - 1);
         return kBotStripBase + (col - 1);
@@ -185,7 +193,7 @@ int parseBreadboardHole(const std::string& raw) {
 
     // Direct strip aliases T1..T30, B1..B30
     if ((row == 'T' || row == 'B') && h.size() >= 2) {
-        int col = std::atoi(h.c_str() + 1);
+        int col = parseSmallInt(h.c_str() + 1);
         if (col < 1 || col > 30) return -1;
         return (row == 'T' ? kTopStripBase : kBotStripBase) + (col - 1);
     }
@@ -283,7 +291,7 @@ CompiledNetlist compileBreadboardNetlist(const std::string& dsl) {
             if (!extra.empty()) {
                 auto ep = split(extra, ',');
                 if (!ep.empty()) {
-                    int idx = std::atoi(ep[0].c_str()) - 1;
+                    int idx = parseSmallInt(trimRaw(ep[0]).c_str()) - 1;
                     if (idx < 0) idx = 0;
                     if (idx > 3) idx = 3;
                     comp.pot_index = idx;

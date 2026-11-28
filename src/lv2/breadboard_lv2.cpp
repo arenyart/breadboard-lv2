@@ -571,6 +571,13 @@ static const LV2_Descriptor kDescriptor = {
 
 } // namespace
 
+#ifdef BREADBOARD_COMPAT_GLIBCXX
+#include <cstdlib>
+extern "C" __attribute__((visibility("hidden"))) void __wrap__ZSt28__throw_bad_array_new_lengthv() {
+    std::abort();
+}
+#endif
+
 LV2_SYMBOL_EXPORT
 const LV2_Descriptor* lv2_descriptor(uint32_t index) {
     return (index == 0) ? &kDescriptor : nullptr;

@@ -21,7 +21,7 @@ MODGUI_FILES := \
 	modgui/screenshot-breadboard.png \
 	modgui/thumbnail-breadboard.png
 
-.PHONY: all assets bundle aarch64 test test-circuit test-lv2 install clean
+.PHONY: all assets bundle aarch64 armhf test test-circuit test-lv2 install clean
 
 all: bundle
 
@@ -51,12 +51,21 @@ $(BUNDLE)/modgui.ttl: ttl/modgui.ttl
 	mkdir -p $(BUNDLE)
 	cp $< $@
 
-# Cross-compile ready-to-deploy 64-bit Raspberry Pi / MODEP bundle
+# Cross-compile ready-to-deploy 64-bit Raspberry Pi (Bookworm/Bullseye arm64) MODEP bundle
 aarch64:
 	$(MAKE) bundle \
 		BUNDLE=build/aarch64/breadboard.lv2 \
 		CXX=aarch64-linux-gnu-g++ \
-		CXXFLAGS="-std=c++17 -O3 -mcpu=cortex-a72 -Wall -Wextra -fPIC -fvisibility=hidden"
+		CXXFLAGS="-std=c++17 -O3 -mcpu=cortex-a72 -fno-exceptions -fno-rtti -DBREADBOARD_COMPAT_GLIBCXX -Wall -Wextra -fPIC -fvisibility=hidden" \
+		LDFLAGS="-shared -Wl,--wrap=_ZSt28__throw_bad_array_new_lengthv -Wl,--no-undefined -lm"
+
+# Cross-compile ready-to-deploy 32-bit Raspberry Pi (Patchbox OS / Bullseye armhf) MODEP bundle
+armhf:
+	$(MAKE) bundle \
+		BUNDLE=build/armhf/breadboard.lv2 \
+		CXX=arm-linux-gnueabihf-g++ \
+		CXXFLAGS="-std=c++17 -O3 -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -Wno-psabi -fno-exceptions -fno-rtti -DBREADBOARD_COMPAT_GLIBCXX -Wall -Wextra -fPIC -fvisibility=hidden" \
+		LDFLAGS="-shared -Wl,--wrap=_ZSt28__throw_bad_array_new_lengthv -Wl,--no-undefined -lm"
 
 test: test-circuit test-lv2
 
