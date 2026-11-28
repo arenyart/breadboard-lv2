@@ -1,0 +1,79 @@
+# Analog Breadboard LV2 (MODEP / MOD Audio Compatible)
+
+An interactive **solderless electronics breadboard** LV2 audio plugin with a real-time **SPICE / Modified Nodal Analysis (MNA)** analog circuit simulator and custom **MODEP (`mod-ui`)** interactive workbench GUI.
+
+Plug resistors, capacitors, inductors, silicon/germanium/LED diodes, NPN & PNP transistors, op-amps, potentiometers, and jumper wires onto a 30-column breadboard and hear the real electrical circuit process your guitar in real time!
+
+---
+
+## Included Guitar Pedal Presets
+
+| # | Pedal Circuit | Key Components | Knobs |
+|---|---|---|---|
+| **01** | **Bazz Fuss** | `2N5088` NPN, `1N914` feedback diode, 4.7µF / 100nF caps, 10k load | Pot 1: Drive · Pot 2: Volume |
+| **02** | **Silicon Fuzz Face** | 2× `BC108` NPN direct-coupled fuzz, 22µF emitter bypass, 100k feedback | Pot 1: Fuzz (Rev Log) · Pot 2: Volume · Pot 3: Bias |
+| **03** | **Germanium Fuzz Face** | 2× `AC128` PNP Ge (soft Ge knees + collector-base leakage) | Pot 1: Fuzz · Pot 2: Volume · Pot 3: Bias |
+| **04** | **Electra Distortion** | `2N3904` self-biased overdrive + asymmetric `1N4148` & `1N34A` clipping diodes + tone | Pot 1: Drive · Pot 2: Volume · Pot 3: Tone |
+| **05** | **LPB-1 Power Booster** | `2N5088` common-emitter boost (430k/43k divider, 10k/390Ω) | Pot 1: Boost |
+| **06** | **Op-Amp Overdrive** | `TL072` single-supply op-amp + anti-parallel `1N4148` feedback diodes + tone | Pot 1: Drive · Pot 2: Level · Pot 3: Tone |
+| **07** | **ProCo RAT** | `LM308` op-amp, dual `47Ω`/`560Ω` gain legs, `1N914` hard clip to ground, classic Filter | Pot 1: Distort · Pot 2: Volume · Pot 3: Filter |
+| **08** | **Blank Breadboard** | Clean `IN` → `OUT` jumper wire | Build from scratch! |
+
+---
+
+## Analog Physics Engine
+
+The DSP engine (`src/circuit/`) solves the exact electrical circuit on the breadboard at audio rate using **Modified Nodal Analysis (MNA)**:
+
+- **Resistors & Potentiometers**: Linear (`B`), Audio Log (`A`), and Reverse Log (`C`) tapers bound dynamically to LV2 control ports `pot1`–`pot4` (MIDI-mappable & hardware-addressable in MODEP!).
+- **Capacitors & Inductors**: Trapezoidal (bilinear) companion models — energy-conserving with zero artificial damping, pre-charged via DC operating-point analysis (`solveDC`) for click-free circuit edits.
+- **Diodes** (`1N4148`, `1N914`, `1N34A`, `LED_RED`, `LED_GRN`, `BAT41`, `1N4001`): Full Shockley exponential equation with SPICE `pnjlim` junction limiting.
+- **BJT Transistors** (`2N3904`, `2N5088`, `BC108`, `2N2222`, `AC128` PNP Ge, `2N3906` PNP Si, `MPSA18`): Full Ebers-Moll nonlinear NPN/PNP model with Germanium collector-base leakage ($I_{CBO}$).
+- **Op-Amps** (`TL072`, `LM308`, `JRC4558`, `LM741`, `NE5532`): Single-supply rail-clamped op-amp model powered by the adjustable **Supply Voltage (`vcc`, 3V–18V)** knob — dial down to 4–5V for dying-battery velcro fuzz sag!
+- **Real-Time Safe Editing**: Circuit changes from the MOD GUI are sent via LV2 `patch:Set` (`atom:String`), compiled off the audio thread using `LV2_Worker_Schedule`, and smoothly crossfaded (128 samples) with zero xruns or clicks. Custom breadboards persist in MODEP pedalboards and snapshots via `LV2_State`.
+
+---
+
+## Building & Installing on MODEP (Raspberry Pi)
+
+### Option A: Use the Pre-Cross-Compiled `aarch64` Bundle (64-bit Raspberry Pi OS / Patchbox OS)
+
+```bash
+make aarch64
+# Copy to your Raspberry Pi running MODEP:
+scp -r build/aarch64/breadboard.lv2 patch@patchbox.local:/tmp/
+ssh patch@patchbox.local "sudo rm -rf /var/modep/lv2/breadboard.lv2 && sudo cp -r /tmp/breadboard.lv2 /var/modep/lv2/ && sudo systemctl restart modep-mod-host modep-mod-ui"
+```
+
+### Option B: Build Natively on Raspberry Pi or Linux x86_64
+
+```bash
+sudo apt-get install build-essential pkg-config lv2-dev python3
+make
+sudo make install LV2DIR=/var/modep/lv2
+sudo systemctl restart modep-mod-host modep-mod-ui
+```
+
+### Running Tests
+
+```bash
+sudo apt-get install liblilv-dev lilv-utils
+make test
+```
+
+---
+
+## Breadboard Netlist Format
+
+The breadboard circuit is serialized as a compact, quote-free ASCII string (`;`-delimited) passed via LV2 `patch:Set` (`https://github.com/breadboard-lv2/breadboard#circuit`):
+
+- **Holes**: Top rows `A1..E30` (columns tied vertically), Bottom rows `F1..J30`, Power rails `VP1..VP30`/`VPB1..VPB30` (`+9V`), `GN1..GN30`/`GNB1..GNB30` (`GND`), Jacks `IN` and `OUT`.
+- **Entries**: `TYPE:ID:PINS:VALUE[:EXTRA]`
+  - Wire: `W:W1:IN,A2:orange`
+  - Resistor: `R:R1:A11,VP11:10k`
+  - Capacitor: `C:C1:C4,C9:4.7u`
+  - Inductor: `L:L1:D4,D8:100m`
+  - Diode (`Anode,Cathode`): `D:D1:B11,B9:1N914`
+  - BJT (`C,B,E`): `Q:Q1:E11,E9,E10:2N5088`
+  - Potentiometer (`Lug1,Wiper,Lug3`, `knob#,taper`): `P:P1:D19,D21,D18:100k:2,A`
+  - Op-Amp (`+,-,Out`): `O:U1:E8,E12,E15:TL072`

@@ -1,0 +1,130 @@
+<div class="bb-pedal bb-pedal{{{cns}}}">
+  <!-- Standard MOD Audio Input / Output Jacks -->
+  <div class="mod-pedal-input">
+    {{#effect.ports.audio.input}}
+    <div class="mod-input mod-input-disconnected" title="{{name}}" mod-role="input-audio-port" mod-port-symbol="{{symbol}}">
+      <div class="mod-pedal-input-image"></div>
+    </div>
+    {{/effect.ports.audio.input}}
+  </div>
+
+  <div class="mod-pedal-output">
+    {{#effect.ports.audio.output}}
+    <div class="mod-output mod-output-disconnected" title="{{name}}" mod-role="output-audio-port" mod-port-symbol="{{symbol}}">
+      <div class="mod-pedal-output-image"></div>
+    </div>
+    {{/effect.ports.audio.output}}
+  </div>
+
+  <!-- Top Header / Drag Bar + Knobs -->
+  <div class="bb-header" mod-role="drag-handle">
+    <div class="bb-brand-block">
+      <div class="bb-brand">PROTOLAB</div>
+      <div class="bb-title">BREADBOARD <span class="bb-sub">ANALOG SPICE</span></div>
+    </div>
+
+    <div class="bb-preset-wrap">
+      <label class="bb-mini-label">PEDAL PRESET</label>
+      <select class="bb-select bb-preset-select" data-bb="preset">
+        <option value="0">01 · Bazz Fuss (1-BJT Fuzz)</option>
+        <option value="1" selected>02 · Silicon Fuzz Face (BC108)</option>
+        <option value="2">03 · Germanium Fuzz Face (AC128)</option>
+        <option value="3">04 · Electra Distortion (Asym Diodes)</option>
+        <option value="4">05 · LPB-1 Power Booster</option>
+        <option value="5">06 · Op-Amp Overdrive (TL072)</option>
+        <option value="6">07 · ProCo RAT (LM308 Distortion)</option>
+        <option value="7">08 · Blank Breadboard (Bypass)</option>
+      </select>
+    </div>
+
+    <!-- 4 Dynamic Potentiometer Knobs + Battery Vcc + In/Out Trim -->
+    <div class="bb-knobs-row">
+      <div class="bb-knob-unit" data-bb-knob="pot1" data-min="0" data-max="1" data-val="0.85">
+        <div class="bb-knob-dial"><div class="bb-knob-ptr"></div></div>
+        <div class="bb-knob-label" data-bb-label="pot1">FUZZ</div>
+        <div class="bb-knob-val" data-bb-val="pot1">85%</div>
+      </div>
+      <div class="bb-knob-unit" data-bb-knob="pot2" data-min="0" data-max="1" data-val="0.55">
+        <div class="bb-knob-dial"><div class="bb-knob-ptr"></div></div>
+        <div class="bb-knob-label" data-bb-label="pot2">VOL</div>
+        <div class="bb-knob-val" data-bb-val="pot2">55%</div>
+      </div>
+      <div class="bb-knob-unit" data-bb-knob="pot3" data-min="0" data-max="1" data-val="0.50">
+        <div class="bb-knob-dial"><div class="bb-knob-ptr"></div></div>
+        <div class="bb-knob-label" data-bb-label="pot3">BIAS</div>
+        <div class="bb-knob-val" data-bb-val="pot3">50%</div>
+      </div>
+      <div class="bb-knob-unit" data-bb-knob="pot4" data-min="0" data-max="1" data-val="0.50">
+        <div class="bb-knob-dial"><div class="bb-knob-ptr"></div></div>
+        <div class="bb-knob-label" data-bb-label="pot4">POT 4</div>
+        <div class="bb-knob-val" data-bb-val="pot4">50%</div>
+      </div>
+      <div class="bb-knob-sep"></div>
+      <div class="bb-knob-unit bb-knob-vcc" data-bb-knob="vcc" data-min="3" data-max="18" data-val="9.0">
+        <div class="bb-knob-dial"><div class="bb-knob-ptr"></div></div>
+        <div class="bb-knob-label">BATT V</div>
+        <div class="bb-knob-val" data-bb-val="vcc">9.0V</div>
+      </div>
+      <div class="bb-knob-unit bb-knob-mini" data-bb-knob="input_level" data-min="-24" data-max="24" data-val="0">
+        <div class="bb-knob-dial"><div class="bb-knob-ptr"></div></div>
+        <div class="bb-knob-label">IN dB</div>
+        <div class="bb-knob-val" data-bb-val="input_level">0.0</div>
+      </div>
+      <div class="bb-knob-unit bb-knob-mini" data-bb-knob="output_level" data-min="-24" data-max="24" data-val="0">
+        <div class="bb-knob-dial"><div class="bb-knob-ptr"></div></div>
+        <div class="bb-knob-label">OUT dB</div>
+        <div class="bb-knob-val" data-bb-val="output_level">0.0</div>
+      </div>
+    </div>
+
+    <!-- Bypass LED + Footswitch -->
+    <div class="bb-bypass-wrap">
+      <div class="bb-led-ring" mod-role="bypass-light"></div>
+      <div class="bb-footswitch" mod-role="bypass" title="Bypass / Engage"></div>
+    </div>
+  </div>
+
+  <!-- Component Palette Toolbar -->
+  <div class="bb-toolbar">
+    <div class="bb-tool-group" data-bb="tools">
+      <button type="button" class="bb-tool active" data-tool="select" title="Select / Edit component">Select</button>
+      <button type="button" class="bb-tool" data-tool="W" title="Place jumper wire (2 clicks)">Wire</button>
+      <button type="button" class="bb-tool" data-tool="R" title="Place Resistor (2 clicks)">Res</button>
+      <button type="button" class="bb-tool" data-tool="C" title="Place Capacitor (2 clicks)">Cap</button>
+      <button type="button" class="bb-tool" data-tool="L" title="Place Inductor (2 clicks)">Ind</button>
+      <button type="button" class="bb-tool" data-tool="D" title="Place Diode: Anode -> Cathode">Diode</button>
+      <button type="button" class="bb-tool" data-tool="Q" title="Place Transistor: C -> B -> E">BJT</button>
+      <button type="button" class="bb-tool" data-tool="P" title="Place Potentiometer: Lug1 -> Wiper -> Lug3">Pot</button>
+      <button type="button" class="bb-tool" data-tool="O" title="Place Op-Amp: +In -> -In -> Out">OpAmp</button>
+    </div>
+
+    <div class="bb-tool-opts" data-bb="tool-opts">
+      <!-- Dynamically populated value/model selector for active tool -->
+    </div>
+
+    <div class="bb-actions">
+      <button type="button" class="bb-btn-sm" data-bb="undo" title="Undo last breadboard edit">Undo</button>
+      <button type="button" class="bb-btn-sm bb-btn-danger" data-bb="clear" title="Clear all components">Clear</button>
+    </div>
+  </div>
+
+  <!-- Interactive 30-Column Solderless Breadboard SVG Canvas -->
+  <div class="bb-board-stage" data-bb="stage">
+    <svg class="bb-svg" data-bb="svg" viewBox="0 0 820 278" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+
+  <!-- Bottom Inspector + Status + Signal Meter Bar -->
+  <div class="bb-footer">
+    <div class="bb-inspector" data-bb="inspector">
+      <span class="bb-hint" data-bb="hint">Click any component to inspect/edit, or pick a part above to wire onto the breadboard.</span>
+    </div>
+
+    <div class="bb-telemetry">
+      <div class="bb-meter-wrap" title="Output Peak Level">
+        <span class="bb-meter-lbl">OUT</span>
+        <div class="bb-meter-track"><div class="bb-meter-fill" data-bb="meter"></div></div>
+      </div>
+      <div class="bb-status-pill bb-status-ok" data-bb="status">OK · 11 nodes</div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Analog Breadboard LV2 — Interactive Workbench</title>
+<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+<style>
+  .bb-svg { display: block; width: 100%; height: auto; min-width: 740px; cursor: crosshair; }
+  .bb-comp-group { cursor: pointer; }
+  .bb-comp-group:hover { filter: drop-shadow(0 0 3px rgba(245, 158, 11, 0.9)); }
+  .bb-comp-selected { filter: drop-shadow(0 0 5px #38bdf8); }
+  .bb-hole-hit { cursor: pointer; }
+</style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-3 sm:p-5">
+  <div class="max-w-6xl mx-auto space-y-4">
+    <!-- Top Header + Audition Controls -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold tracking-widest uppercase text-[var(--primary)]">ProtoLab · MODEP LV2 Preview</div>
+          <h1 class="text-lg font-bold leading-tight">Analog Breadboard Guitar Pedal Simulator</h1>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="presetSel" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs font-medium">
+            <option value="0">01 · Bazz Fuss (1-BJT Fuzz)</option>
+            <option value="1" selected>02 · Silicon Fuzz Face (BC108)</option>
+            <option value="2">03 · Germanium Fuzz Face (AC128 PNP)</option>
+            <option value="3">04 · Electra Distortion (Asym Diodes)</option>
+            <option value="4">05 · LPB-1 Power Booster</option>
+            <option value="5">06 · Op-Amp Overdrive (TL072)</option>
+            <option value="6">07 · ProCo RAT (LM308 Distortion)</option>
+            <option value="7">08 · Blank Breadboard (Bypass)</option>
+          </select>
+          <button id="strumBtn" class="bg-[var(--primary)] text-[var(--primary-foreground)] rounded-lg px-3 py-1.5 text-xs font-semibold hover:opacity-90">
+            Strum E-Minor Riff
+          </button>
+          <button id="noteBtn" class="bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] rounded-lg px-3 py-1.5 text-xs font-semibold hover:opacity-90">
+            Pluck A2 Note
+          </button>
+          <span id="statusBadge" class="px-2.5 py-1 rounded-full text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/40">
+            OK · 11 nodes
+          </span>
+        </div>
+      </div>
+
+      <!-- Potentiometers + Supply Voltage Sliders -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-[var(--border)] text-xs">
+        <label class="space-y-1">
+          <div class="flex justify-between font-medium"><span id="lblPot1">Pot 1 (Fuzz)</span><span id="valPot1" class="font-mono text-[var(--muted-foreground)]">85%</span></div>
+          <input id="pot1" type="range" min="0" max="1" step="0.01" value="0.85" class="w-full accent-[var(--primary)]" />
+        </label>
+        <label class="space-y-1">
+          <div class="flex justify-between font-medium"><span id="lblPot2">Pot 2 (Vol)</span><span id="valPot2" class="font-mono text-[var(--muted-foreground)]">55%</span></div>
+          <input id="pot2" type="range" min="0" max="1" step="0.01" value="0.55" class="w-full accent-[var(--primary)]" />
+        </label>
+        <label class="space-y-1">
+          <div class="flex justify-between font-medium"><span id="lblPot3">Pot 3 (Bias)</span><span id="valPot3" class="font-mono text-[var(--muted-foreground)]">50%</span></div>
+          <input id="pot3" type="range" min="0" max="1" step="0.01" value="0.50" class="w-full accent-[var(--primary)]" />
+        </label>
+        <label class="space-y-1">
+          <div class="flex justify-between font-medium"><span id="lblPot4">Pot 4 (Aux)</span><span id="valPot4" class="font-mono text-[var(--muted-foreground)]">50%</span></div>
+          <input id="pot4" type="range" min="0" max="1" step="0.01" value="0.50" class="w-full accent-[var(--primary)]" />
+        </label>
+        <label class="space-y-1">
+          <div class="flex justify-between font-medium"><span>Battery Vcc</span><span id="valVcc" class="font-mono text-[var(--muted-foreground)]">9.0 V</span></div>
+          <input id="vcc" type="range" min="3" max="18" step="0.1" value="9.0" class="w-full accent-[var(--primary)]" />
+        </label>
+        <label class="space-y-1">
+          <div class="flex justify-between font-medium"><span>Input Drive</span><span id="valIn" class="font-mono text-[var(--muted-foreground)]">0.0 dB</span></div>
+          <input id="inDb" type="range" min="-18" max="18" step="0.5" value="0" class="w-full accent-[var(--primary)]" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Breadboard Editor Card -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+      <!-- Palette Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+        <div id="toolBtns" class="flex flex-wrap items-center gap-1.5">
+          <button data-tool="select" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)]">Select</button>
+          <button data-tool="W" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">Wire</button>
+          <button data-tool="R" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">Resistor</button>
+          <button data-tool="C" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">Cap</button>
+          <button data-tool="L" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">Inductor</button>
+          <button data-tool="D" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">Diode</button>
+          <button data-tool="Q" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">Transistor</button>
+          <button data-tool="P" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">Pot</button>
+          <button data-tool="O" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">Op-Amp</button>
+        </div>
+        <div id="toolOpts" class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]"></div>
+        <div class="flex items-center gap-1.5">
+          <button id="undoBtn" class="px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--background)] hover:opacity-80">Undo</button>
+          <button id="clearBtn" class="px-2.5 py-1 rounded-md text-xs font-semibold border border-red-500/40 text-red-500 bg-red-500/10 hover:bg-red-500/20">Clear</button>
+        </div>
+      </div>
+
+      <!-- Breadboard SVG Container -->
+      <div class="w-full overflow-x-auto rounded-lg border border-[var(--border)] bg-[#0f131a] p-1">
+        <svg id="boardSvg" class="bb-svg" viewBox="0 0 820 278" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+
+      <!-- Component Inspector Bar -->
+      <div id="inspectorBar" class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs min-h-[28px]">
+        <span class="text-[var(--muted-foreground)]">Click any component on the breadboard to inspect, swap models (e.g. 1N4148 → LED_RED or BC108 → AC128), edit values, or delete.</span>
+      </div>
+    </div>
+
+    <!-- Live MNA Oscilloscope & Telemetry Card -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="font-semibold">Real-Time SPICE/MNA Oscilloscope (200 Hz Guitar Test Wave)</div>
+        <div id="scopeMetrics" class="font-mono text-[var(--muted-foreground)]">Calculating…</div>
+      </div>
+      <canvas id="scopeCanvas" class="w-full h-40 rounded-lg border border-[var(--border)]"></canvas>
+      <div class="flex flex-wrap items-center gap-4 text-xs text-[var(--muted-foreground)]">
+        <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-0.5 bg-sky-400"></span> Dry Guitar Input</span>
+        <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-0.5 bg-amber-400"></span> Simulated Breadboard Output (AC Coupled)</span>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const PRESETS = [
+    {
+      name: "Bazz Fuss", pots: ["Pot 1 (Drive)", "Pot 2 (Vol)", "Pot 3 (Aux)", "Pot 4 (Aux)"], defaults: [0.85, 0.55, 0.50, 0.50],
+      dsl: "W:W1:IN,A2:orange;W:W2:A3,GN3:black;P:P1:B3,B4,B2:50k:1,A;C:C1:C4,C9:4.7u;Q:Q1:E11,E9,E10:2N5088;W:W3:A10,GN10:black;D:D1:B11,B9:1N914;R:R1:A11,VP11:10k;C:C2:C11,C18:100n;W:W4:A19,GN19:black;P:P2:D19,D21,D18:100k:2,A;W:W5:C21,OUT:green"
+    },
+    {
+      name: "Si Fuzz Face", pots: ["Pot 1 (Fuzz)", "Pot 2 (Vol)", "Pot 3 (Bias)", "Pot 4 (Aux)"], defaults: [0.85, 0.55, 0.50, 0.50],
+      dsl: "W:W1:IN,A2:orange;C:C1:B2,B6:2.2u;Q:Q1:E8,E6,E7:BC108;W:W2:A7,GN7:black;R:R1:A8,VP8:33k;W:W3:C8,C12:yellow;Q:Q2:E14,E12,E13:BC108;R:R4:D13,D6:100k;W:W4:F13,E13:blue;W:W5:J11,GNB11:black;P:P1:G11,G12,G13:1k:1,C;C:C2:H12,GNB12:22u;R:R2:A14,A16:2.2k;P:P3:B16,B17,B18:10k:3,B;W:W6:A17,VP17:red;C:C3:C14,C22:22n;W:W7:A23,GN23:black;P:P2:D23,D25,D22:100k:2,A;W:W8:C25,OUT:green"
+    },
+    {
+      name: "Ge Fuzz Face", pots: ["Pot 1 (Fuzz)", "Pot 2 (Vol)", "Pot 3 (Bias)", "Pot 4 (Aux)"], defaults: [0.85, 0.60, 0.50, 0.50],
+      dsl: "W:W1:IN,A2:orange;C:C1:B2,B6:2.2u;Q:Q1:E8,E6,E7:AC128;W:W2:A7,VP7:red;R:R1:A8,GN8:33k;W:W3:C8,C12:yellow;Q:Q2:E14,E12,E13:AC128;R:R4:D13,D6:100k;W:W4:F13,E13:blue;W:W5:J11,VPB11:red;P:P1:G11,G12,G13:1k:1,C;C:C2:H12,VPB12:22u;R:R2:A14,A16:2.2k;P:P3:B16,B17,B18:10k:3,B;W:W6:A17,GN17:black;C:C3:C14,C22:47n;W:W7:A23,GN23:black;P:P2:D23,D25,D22:100k:2,A;W:W8:C25,OUT:green"
+    },
+    {
+      name: "Electra Dist", pots: ["Pot 1 (Drive)", "Pot 2 (Vol)", "Pot 3 (Tone)", "Pot 4 (Aux)"], defaults: [0.75, 0.65, 0.60, 0.50],
+      dsl: "W:W1:IN,A2:orange;C:C1:B2,B7:100n;Q:Q1:E9,E7,E8:2N3904;R:R1:C9,C7:2.2M;R:R2:A9,VP9:10k;R:R3:F8,GNB8:470;W:W2:E8,F8:blue;P:P1:G9,G10,G11:1k:1,C;W:W3:H8,H11:yellow;C:C4:H10,GNB10:10u;C:C2:B9,B16:100n;D:D1:C16,GN16:1N4148;D:D2:GN17,C17:1N34A;W:W5:D16,D17:purple;R:R4:B17,B21:4.7k;P:P3:G21,G22,G23:50k:3,B;W:W6:E21,F21:blue;C:C3:H22,GNB22:22n;W:W8:D21,D25:yellow;W:W9:A26,GN26:black;P:P2:C26,C28,C25:100k:2,A;W:W10:B28,OUT:green"
+    },
+    {
+      name: "LPB-1 Boost", pots: ["Pot 1 (Boost)", "Pot 2 (Aux)", "Pot 3 (Aux)", "Pot 4 (Aux)"], defaults: [0.65, 0.50, 0.50, 0.50],
+      dsl: "W:W1:IN,A2:orange;C:C1:B2,B7:100n;R:R1:A7,VP7:430k;R:R2:D7,GN7:43k;Q:Q1:E9,E7,E8:2N5088;R:R3:A9,VP9:10k;R:R4:A8,GN8:390;C:C2:C9,C18:100n;W:W2:A19,GN19:black;P:P1:D19,D21,D18:100k:1,A;W:W3:C21,OUT:green"
+    },
+    {
+      name: "Op-Amp OD", pots: ["Pot 1 (Drive)", "Pot 2 (Level)", "Pot 3 (Tone)", "Pot 4 (Aux)"], defaults: [0.70, 0.65, 0.60, 0.50],
+      dsl: "R:R1:A4,VP4:10k;R:R2:B4,GN4:10k;C:C0:C4,GN5:10u;W:W1:IN,A2:orange;C:C1:B2,B8:100n;R:R3:D8,D4:470k;O:U1:E8,E12,E15:TL072;R:R4:F12,F10:4.7k;W:W2:E12,F12:blue;C:C2:G10,GNB10:1u;R:R5:C12,C13:10k;P:P1:B13,B14,B15:100k:1,A;W:W3:A14,A15:yellow;D:D1:D12,D15:1N4148;D:D2:A15,A12:1N4148;C:C3:C15,C20:1u;R:R6:B20,B23:2.2k;P:P3:G23,G24,G25:20k:3,B;W:W4:E23,F23:blue;C:C4:H24,GNB24:47n;W:W6:D23,D26:yellow;W:W7:A27,GN27:black;P:P2:C27,C29,C26:100k:2,A;W:W8:B29,OUT:green"
+    },
+    {
+      name: "ProCo RAT", pots: ["Pot 1 (Distort)", "Pot 2 (Vol)", "Pot 3 (Filter)", "Pot 4 (Aux)"], defaults: [0.75, 0.70, 0.35, 0.50],
+      dsl: "R:R1:A4,VP4:100k;R:R2:B4,GN4:100k;C:C0:C4,GN5:4.7u;W:W1:IN,A2:orange;R:R8:B2,B5:1k;C:C1:C5,C7:22n;R:R3:D7,D4:1M;O:U1:E7,E11,E14:LM308;P:P1:B11,B12,B14:100k:1,A;W:W2:A12,A14:yellow;C:C6:C11,C14:100p;W:W3:D11,F11:blue;R:R4:G11,G9:47;C:C2:H9,GNB9:2.2u;R:R5:H11,H13:560;C:C3:I13,GNB13:4.7u;C:C4:D14,D17:4.7u;R:R6:C17,C19:1k;D:D1:B19,GN19:1N914;D:D2:GN20,B20:1N914;W:W4:A19,A20:purple;R:R7:D20,D22:1.5k;W:W5:E22,G22:blue;P:P3:F22,F24,F25:100k:3,A;W:W6:I24,I25:yellow;C:C5:H24,GNB24:3.3n;W:W7:G24,E26:yellow;W:W8:A27,GN27:black;P:P2:C27,C29,C26:100k:2,A;W:W9:B29,OUT:green"
+    },
+    {
+      name: "Blank Board", pots: ["Pot 1", "Pot 2", "Pot 3", "Pot 4"], defaults: [0.50, 0.50, 0.50, 0.50],
+      dsl: "W:W1:IN,A2:orange;W:W2:B2,OUT:green"
+    }
+  ];
+
+  const DIODES = {
+    "1N4148": { Is: 2.52e-9, n: 1.752 }, "1N914": { Is: 2.52e-9, n: 1.752 },
+    "1N34A": { Is: 2.6e-6, n: 1.6 }, "LED_RED": { Is: 1e-17, n: 2.0 },
+    "LED_GRN": { Is: 2.3e-18, n: 2.3 }, "BAT41": { Is: 1e-5, n: 1.08 }, "1N4001": { Is: 1.41e-8, n: 1.984 }
+  };
+  const BJTS = {
+    "2N3904": { pnp: false, Is: 6.73e-15, Bf: 220, Br: 2, nf: 1, nr: 1, Icbo: 0 },
+    "2N5088": { pnp: false, Is: 5.91e-15, Bf: 450, Br: 3, nf: 1, nr: 1, Icbo: 0 },
+    "BC108":  { pnp: false, Is: 1e-14,    Bf: 300, Br: 3, nf: 1, nr: 1, Icbo: 0 },
+    "2N2222": { pnp: false, Is: 1.43e-14, Bf: 200, Br: 2.5, nf: 1, nr: 1, Icbo: 0 },
+    "AC128":  { pnp: true,  Is: 1.5e-6,   Bf: 95,  Br: 4, nf: 1.45, nr: 1.5, Icbo: 12e-6 },
+    "2N3906": { pnp: true,  Is: 6.73e-15, Bf: 180, Br: 2, nf: 1, nr: 1, Icbo: 0 },
+    "MPSA18": { pnp: false, Is: 5e-15,    Bf: 650, Br: 3, nf: 1, nr: 1, Icbo: 0 }
+  };
+  const OPAMPS = {
+    "TL072": { Aol: 50000, Rout: 75, Rin: 1e9, Vh: 1.1 },
+    "LM308": { Aol: 45000, Rout: 90, Rin: 4e7, Vh: 1.25 },
+    "JRC4558": { Aol: 40000, Rout: 80, Rin: 5e6, Vh: 1.2 },
+    "LM741": { Aol: 30000, Rout: 100, Rin: 2e6, Vh: 1.5 },
+    "NE5532": { Aol: 60000, Rout: 50, Rin: 3e5, Vh: 1.1 }
+  };
+  const WIRE_COLORS = { red: "#ef4444", black: "#1e293b", orange: "#f97316", yellow: "#eab308", green: "#22c55e", blue: "#3b82f6", purple: "#a855f7", white: "#e2e8f0" };
+  const EIA_COLORS = ["#111111","#8b4513","#dc2626","#f97316","#eab308","#16a34a","#2563eb","#7c3aed","#64748b","#f8fafc"];
+  const TOOL_DEFAULTS = {
+    W: { val: "blue", pins: 2, prompts: ["Start hole", "End hole"] },
+    R: { val: "10k", pins: 2, prompts: ["Lead 1", "Lead 2"] },
+    C: { val: "100n", pins: 2, prompts: ["Pin 1 (+)", "Pin 2 (-)"] },
+    L: { val: "100m", pins: 2, prompts: ["Lead 1", "Lead 2"] },
+    D: { val: "1N4148", pins: 2, prompts: ["Anode (+)", "Cathode (-)"] },
+    Q: { val: "2N5088", pins: 3, prompts: ["Collector (C)", "Base (B)", "Emitter (E)"] },
+    P: { val: "100k", pins: 3, extra: "1,A", prompts: ["Lug 1 (CCW)", "Wiper (Mid)", "Lug 3 (CW)"] },
+    O: { val: "TL072", pins: 3, prompts: ["Non-Inv (+)", "Inv (-)", "Output"] }
+  };
+
+  const Vt = 0.02585199, Gmin = 1e-9;
+  const COL_START_X = 76, COL_STEP_X = 23;
+  const ROW_Y = { VP:26, GN:42, A:72, B:88, C:104, D:120, E:136, F:164, G:180, H:196, I:212, J:228, GNB:252, VPB:268 };
+
+  function parseEngVal(str) {
+    if (!str) return 10000;
+    const m = /^([0-9.]+)\s*([pnumkKMG]?)/.exec(str.trim());
+    if (!m) return 10000;
+    const mult = { p:1e-12, n:1e-9, u:1e-6, m:1e-3, k:1e3, K:1e3, M:1e6, G:1e9 }[m[2]] || 1;
+    const v = parseFloat(m[1]) * mult;
+    return (isFinite(v) && v > 0) ? v : 10000;
+  }
+
+  function holeToStripId(h) {
+    const u = h.trim().toUpperCase();
+    if (u === "GND" || u === "0") return 0;
+    if (u === "VCC" || u === "+9V") return 1;
+    if (u === "IN") return 2;
+    if (u === "OUT") return 3;
+    if (u.startsWith("VP")) return 1;
+    if (u.startsWith("GN")) return 0;
+    const m = /^([A-J])(\d+)$/.exec(u);
+    if (!m) return -1;
+    const col = parseInt(m[2], 10);
+    if (col < 1 || col > 30) return -1;
+    return (m[1] <= "E" ? 4 : 34) + (col - 1);
+  }
+
+  function holeToXY(h) {
+    const u = (h || "").trim().toUpperCase();
+    if (u === "IN") return { x: 30, y: 150 };
+    if (u === "OUT") return { x: 790, y: 150 };
+    const m = /^(VPB|GNB|VP|GN|[A-J])(\d+)$/.exec(u);
+    if (!m) return null;
+    const col = parseInt(m[2], 10);
+    if (col < 1 || col > 30 || !(m[1] in ROW_Y)) return null;
+    return { x: COL_START_X + (col - 1) * COL_STEP_X, y: ROW_Y[m[1]] };
+  }
+
+  function holeStripKey(h) {
+    const u = (h || "").trim().toUpperCase();
+    if (u === "IN" || u === "OUT") return u;
+    if (u.startsWith("VP") || u === "VCC") return "VCC";
+    if (u.startsWith("GN") || u === "GND") return "GND";
+    const m = /^([A-J])(\d+)$/.exec(u);
+    return m ? ((m[1] <= "E" ? "T" : "B") + m[2]) : u;
+  }
+
+  function parseDSL(dsl) {
+    return (dsl || "").split(";").map(s => s.trim()).filter(Boolean).map(e => {
+      const f = e.split(":");
+      return { type: f[0].toUpperCase(), id: f[1], pins: f[2].split(",").map(p => p.trim().toUpperCase()), val: f[3] || "", extra: f[4] || "" };
+    });
+  }
+  function serializeDSL(list) {
+    return list.map(c => c.type + ":" + c.id + ":" + c.pins.join(",") + ":" + (c.val || "") + (c.extra ? ":" + c.extra : "")).join(";");
+  }
+
+  // --- Portable JS MNA Circuit Solver (mirrors C++ src/circuit/mna_solver.cpp) ---
+  function evalTaper(t, ch) {
+    t = Math.max(0, Math.min(1, t));
+    const d = Math.exp(3.2) - 1;
+    if (ch === "A") return (Math.exp(3.2 * t) - 1) / d;
+    if (ch === "C") return 1 - (Math.exp(3.2 * (1 - t)) - 1) / d;
+    return t;
+  }
+  function pnjlim(vn, vo, nvt, vc) {
+    if (vn > vc && Math.abs(vn - vo) > 2 * nvt) {
+      if (vo > 0) {
+        const a = 1 + (vn - vo) / nvt;
+        vn = a > 0 ? vo + nvt * Math.log(a) : vc;
+      } else {
+        vn = vn > 0 ? nvt * Math.log(vn / nvt) : vc;
+      }
+    }
+    return Math.max(-30, Math.min(3.5, vn));
+  }
+  function shockley(vd, Is, n) {
+    const nvt = n * Vt, arg = vd / nvt;
+    if (arg <= -30) return [-Is, 0];
+    if (arg <= 40) { const ex = Math.exp(arg); return [Is * (ex - 1), (Is / nvt) * ex]; }
+    const ex = Math.exp(40), gd = (Is / nvt) * ex;
+    return [Is * (ex - 1) + gd * (vd - 40 * nvt), gd];
+  }
+  function solveLU(n, A, b, x) {
+    for (let k = 0; k < n; k++) {
+      let piv = k, mx = Math.abs(A[k * n + k]);
+      for (let i = k + 1; i < n; i++) {
+        const v = Math.abs(A[i * n + k]);
+        if (v > mx) { mx = v; piv = i; }
+      }
+      if (mx < 1e-18 || !isFinite(mx)) return false;
+      if (piv !== k) {
+        for (let j = k; j < n; j++) { const t = A[k * n + j]; A[k * n + j] = A[piv * n + j]; A[piv * n + j] = t; }
+        const tb = b[k]; b[k] = b[piv]; b[piv] = tb;
+      }
+      const inv = 1 / A[k * n + k];
+      for (let i = k + 1; i < n; i++) {
+        const f = A[i * n + k] * inv;
+        if (f === 0) continue;
+        for (let j = k + 1; j < n; j++) A[i * n + j] -= f * A[k * n + j];
+        b[i] -= f * b[k];
+      }
+    }
+    for (let i = n - 1; i >= 0; i--) {
+      let s = b[i];
+      for (let j = i + 1; j < n; j++) s -= A[i * n + j] * x[j];
+      x[i] = s / A[i * n + i];
+      if (!isFinite(x[i])) return false;
+    }
+    return true;
+  }
+
+  function compileCircuit(comps, sr, vcc, pots) {
+    const parent = Array.from({ length: 64 }, (_, i) => i);
+    const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    const unite = (a, b) => {
+      let ra = find(a), rb = find(b);
+      if (ra === rb) return;
+      if (rb === 0) [ra, rb] = [rb, ra];
+      else if (ra !== 0 && rb === 1) [ra, rb] = [rb, ra];
+      parent[rb] = ra;
+    };
+    comps.forEach(c => {
+      if (c.type === "W") {
+        const s1 = holeToStripId(c.pins[0]), s2 = holeToStripId(c.pins[1]);
+        if (s1 >= 0 && s2 >= 0) unite(s1, s2);
+      }
+    });
+    if (find(0) === find(1)) return { status: 2, numNodes: 0 };
+
+    const map = new Int32Array(64).fill(-1);
+    map[find(0)] = 0;
+    let next = 1;
+    const assign = sid => {
+      const r = find(sid);
+      if (map[r] >= 0) return map[r];
+      return (map[r] = next++);
+    };
+    const vccNode = assign(1), inNode = assign(2), outNode = assign(3);
+    const res = [], potList = [], caps = [], inds = [], diodes = [], bjts = [], opamps = [];
+    const adj = {};
+    const addEdge = (a, b) => { if (a > 0 && b > 0 && a !== b) { (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a); } };
+
+    comps.forEach(c => {
+      if (c.type === "W") return;
+      const ns = c.pins.map(p => assign(holeToStripId(p)));
+      for (let i = 0; i < ns.length; i++) for (let j = i + 1; j < ns.length; j++) addEdge(ns[i], ns[j]);
+      if (c.type === "R" && ns[0] !== ns[1]) res.push({ a: ns[0], b: ns[1], g: 1 / Math.max(1, parseEngVal(c.val)) });
+      else if (c.type === "C" && ns[0] !== ns[1]) { const cv = parseEngVal(c.val); caps.push({ a: ns[0], b: ns[1], c: cv, geq: 2 * cv * sr, vp: 0, ip: 0 }); }
+      else if (c.type === "L" && ns[0] !== ns[1]) { const lv = parseEngVal(c.val); inds.push({ a: ns[0], b: ns[1], l: lv, geq: 1 / (2 * lv * sr), vp: 0, ip: 0 }); }
+      else if (c.type === "D" && ns[0] !== ns[1]) {
+        const dp = DIODES[c.val] || DIODES["1N4148"];
+        const nvt = dp.n * Vt;
+        diodes.push({ a: ns[0], c: ns[1], p: dp, vc: nvt * Math.log(nvt / (Math.SQRT2 * dp.Is)), vp: 0 });
+      } else if (c.type === "Q") {
+        const bp = BJTS[c.val] || BJTS["2N3904"];
+        const nvtf = bp.nf * Vt, nvtr = bp.nr * Vt;
+        bjts.push({ nc: ns[0], nb: ns[1], ne: ns[2], p: bp, vcf: nvtf * Math.log(nvtf / (Math.SQRT2 * bp.Is)), vcr: nvtr * Math.log(nvtr / (Math.SQRT2 * bp.Is)), vbe: 0, vbc: 0 });
+      } else if (c.type === "P") {
+        const ep = (c.extra || "1,A").split(",");
+        potList.push({ n1: ns[0], nw: ns[1], n3: ns[2], r: Math.max(100, parseEngVal(c.val)), idx: Math.max(0, Math.min(3, (parseInt(ep[0], 10) || 1) - 1)), taper: ep[1] || "A" });
+      } else if (c.type === "O" && ns[2] > 0) {
+        opamps.push({ np: ns[0], nm: ns[1], no: ns[2], p: OPAMPS[c.val] || OPAMPS["TL072"], vd: 0 });
+      }
+    });
+
+    const n = next - 1;
+    // Check path IN -> OUT
+    let status = 0;
+    if (inNode === 0 || outNode === 0) status = 1;
+    else if (inNode !== outNode) {
+      const q = [inNode], vis = new Set([inNode]);
+      while (q.length) {
+        const u = q.shift();
+        if (u === outNode) break;
+        (adj[u] || []).forEach(v => { if (!vis.has(v)) { vis.add(v); q.push(v); } });
+      }
+      if (!vis.has(outNode)) status = 1;
+    }
+
+    const v = new Float64Array(n), vn = new Float64Array(n);
+    const A = new Float64Array(n * n), b = new Float64Array(n);
+    const stampG = (mat, a, bb, g) => {
+      if (a > 0) mat[(a - 1) * n + (a - 1)] += g;
+      if (bb > 0) mat[(bb - 1) * n + (bb - 1)] += g;
+      if (a > 0 && bb > 0) { mat[(a - 1) * n + (bb - 1)] -= g; mat[(bb - 1) * n + (a - 1)] -= g; }
+    };
+    const buildStatic = dc => {
+      const G = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) G[i * n + i] += Gmin;
+      if (vccNode > 0) stampG(G, vccNode, 0, 1 / 2.0);
+      if (inNode > 0) stampG(G, inNode, 0, 1 / 2200.0);
+      if (outNode > 0) stampG(G, outNode, 0, 1 / 1e6);
+      res.forEach(r => stampG(G, r.a, r.b, r.g));
+      caps.forEach(c => stampG(G, c.a, c.b, dc ? 1e-10 : c.geq));
+      inds.forEach(l => stampG(G, l.a, l.b, dc ? 1e3 : l.geq));
+      opamps.forEach(o => stampG(G, o.np, o.nm, 1 / o.p.Rin));
+      return G;
+    };
+
+    const stampNL = (vccCur, iter) => {
+      diodes.forEach(d => {
+        const va = d.a > 0 ? v[d.a - 1] : 0, vc = d.c > 0 ? v[d.c - 1] : 0;
+        let vd = va - vc;
+        if (iter > 0) vd = pnjlim(vd, d.vp, d.p.n * Vt, d.vc);
+        d.vp = vd;
+        const [id0, gd0] = shockley(vd, d.p.Is, d.p.n);
+        const gd = gd0 + Gmin, id = id0 + Gmin * vd, ieq = id - gd * vd;
+        stampG(A, d.a, d.c, gd);
+        if (d.a > 0) b[d.a - 1] -= ieq;
+        if (d.c > 0) b[d.c - 1] += ieq;
+      });
+      bjts.forEach(q => {
+        const p = q.p.pnp ? -1 : 1;
+        const vc = q.nc > 0 ? v[q.nc - 1] : 0, vb = q.nb > 0 ? v[q.nb - 1] : 0, ve = q.ne > 0 ? v[q.ne - 1] : 0;
+        let vbe = p * (vb - ve), vbc = p * (vb - vc);
+        if (iter > 0) { vbe = pnjlim(vbe, q.vbe, q.p.nf * Vt, q.vcf); vbc = pnjlim(vbc, q.vbc, q.p.nr * Vt, q.vcr); }
+        q.vbe = vbe; q.vbc = vbc;
+        const [If, gf] = shockley(vbe, q.p.Is, q.p.nf), [Ir, gr] = shockley(vbc, q.p.Is, q.p.nr);
+        const ibf = 1 / q.p.Bf, ibr = 1 / q.p.Br, il = p * q.p.Icbo;
+        const Ic = p * (If - Ir - Ir * ibr) + Gmin * (vc - vb) + il;
+        const Ie = p * (-If - If * ibf + Ir) + Gmin * (ve - vb);
+        const Ib = p * (If * ibf + Ir * ibr) + Gmin * (2 * vb - vc - ve) - il;
+        const Jcc = gr * (1 + ibr) + Gmin, Jcb = gf - gr * (1 + ibr) - Gmin, Jce = -gf;
+        const Jec = -gr, Jeb = -gf * (1 + ibf) + gr - Gmin, Jee = gf * (1 + ibf) + Gmin;
+        const Jbc = -gr * ibr - Gmin, Jbb = gf * ibf + gr * ibr + 2 * Gmin, Jbe = -gf * ibf - Gmin;
+        const addA = (r, c, val) => { if (r > 0 && c > 0) A[(r - 1) * n + (c - 1)] += val; };
+        addA(q.nc, q.nc, Jcc); addA(q.nc, q.nb, Jcb); addA(q.nc, q.ne, Jce);
+        addA(q.ne, q.nc, Jec); addA(q.ne, q.nb, Jeb); addA(q.ne, q.ne, Jee);
+        addA(q.nb, q.nc, Jbc); addA(q.nb, q.nb, Jbb); addA(q.nb, q.ne, Jbe);
+        const vbeS = p * vbe, vbcS = p * vbc;
+        if (q.nc > 0) b[q.nc - 1] += (-Jcc * vbcS - Jce * vbeS) - Ic;
+        if (q.ne > 0) b[q.ne - 1] += (-Jec * vbcS - Jee * vbeS) - Ie;
+        if (q.nb > 0) b[q.nb - 1] += (-Jbc * vbcS - Jbe * vbeS) - Ib;
+      });
+      opamps.forEach(o => {
+        const vp = o.np > 0 ? v[o.np - 1] : 0, vm = o.nm > 0 ? v[o.nm - 1] : 0;
+        let vd = vp - vm;
+        if (iter > 0) vd = o.vd + Math.max(-0.25, Math.min(0.25, vd - o.vd));
+        o.vd = vd;
+        const vh = Math.min(o.p.Vh, vccCur * 0.20), vmin = vh, vmax = Math.max(vmin + 0.5, vccCur - vh);
+        const vmid = 0.5 * (vmin + vmax), vsw = 0.5 * (vmax - vmin);
+        const th = Math.tanh((o.p.Aol * vd) / vsw), aeff = o.p.Aol * Math.max(1 - th * th, 1e-5), vt = vmid + vsw * th;
+        const go = 1 / o.p.Rout, oi = o.no - 1;
+        A[oi * n + oi] += go;
+        if (o.np > 0) A[oi * n + (o.np - 1)] -= go * aeff;
+        if (o.nm > 0) A[oi * n + (o.nm - 1)] += go * aeff;
+        b[oi] += go * (vt - aeff * vd);
+      });
+    };
+
+    // DC solve (4-step source stepping)
+    const Gdc = buildStatic(true);
+    for (let step = 1; step <= 4; step++) {
+      const vs = vcc * (step / 4);
+      for (let it = 0; it < 40; it++) {
+        A.set(Gdc); b.fill(0);
+        if (vccNode > 0) b[vccNode - 1] += vs / 2.0;
+        potList.forEach(pt => {
+          const al = evalTaper(pots[pt.idx], pt.taper), rm = Math.max(1, pt.r * 1e-4);
+          stampG(A, pt.n1, pt.nw, 1 / Math.max(rm, al * pt.r));
+          stampG(A, pt.nw, pt.n3, 1 / Math.max(rm, (1 - al) * pt.r));
+        });
+        stampNL(vs, it);
+        if (!solveLU(n, A, b, vn)) break;
+        let md = 0;
+        for (let i = 0; i < n; i++) { md = Math.max(md, Math.abs(vn[i] - v[i])); v[i] = vn[i]; }
+        if (md < 1e-5) break;
+      }
+    }
+    caps.forEach(c => { c.vp = (c.a > 0 ? v[c.a - 1] : 0) - (c.b > 0 ? v[c.b - 1] : 0); c.ip = 0; });
+    inds.forEach(l => { l.vp = 0; l.ip = 1e3 * ((l.a > 0 ? v[l.a - 1] : 0) - (l.b > 0 ? v[l.b - 1] : 0)); });
+
+    const Gtr = buildStatic(false);
+    potList.forEach(pt => {
+      const al = evalTaper(pots[pt.idx], pt.taper), rm = Math.max(1, pt.r * 1e-4);
+      stampG(Gtr, pt.n1, pt.nw, 1 / Math.max(rm, al * pt.r));
+      stampG(Gtr, pt.nw, pt.n3, 1 / Math.max(rm, (1 - al) * pt.r));
+    });
+
+    const isLinear = diodes.length === 0 && bjts.length === 0 && opamps.length === 0;
+    const dcR = Math.exp(-2 * Math.PI * 7 / sr);
+    let dcX1 = outNode > 0 ? v[outNode - 1] : 0, dcY1 = 0;
+    const bBase = new Float64Array(n);
+
+    return {
+      status, numNodes: n,
+      step(vin) {
+        if (status === 2 || n <= 0) return 0;
+        bBase.fill(0);
+        if (vccNode > 0) bBase[vccNode - 1] += vcc / 2.0;
+        if (inNode > 0) bBase[inNode - 1] += vin / 2200.0;
+        for (let i = 0; i < caps.length; i++) {
+          const c = caps[i], ih = c.geq * c.vp + c.ip;
+          if (c.a > 0) bBase[c.a - 1] += ih;
+          if (c.b > 0) bBase[c.b - 1] -= ih;
+        }
+        for (let i = 0; i < inds.length; i++) {
+          const l = inds[i], ie = l.ip + l.geq * l.vp;
+          if (l.a > 0) bBase[l.a - 1] -= ie;
+          if (l.b > 0) bBase[l.b - 1] += ie;
+        }
+        if (isLinear) {
+          A.set(Gtr); b.set(bBase);
+          if (solveLU(n, A, b, vn)) v.set(vn);
+        } else {
+          diodes.forEach(d => { d.vp = (d.a > 0 ? v[d.a - 1] : 0) - (d.c > 0 ? v[d.c - 1] : 0); });
+          bjts.forEach(q => {
+            const p = q.p.pnp ? -1 : 1;
+            const vc = q.nc > 0 ? v[q.nc - 1] : 0, vb = q.nb > 0 ? v[q.nb - 1] : 0, ve = q.ne > 0 ? v[q.ne - 1] : 0;
+            q.vbe = p * (vb - ve); q.vbc = p * (vb - vc);
+          });
+          opamps.forEach(o => { o.vd = (o.np > 0 ? v[o.np - 1] : 0) - (o.nm > 0 ? v[o.nm - 1] : 0); });
+          for (let it = 0; it < 12; it++) {
+            A.set(Gtr); b.set(bBase);
+            stampNL(vcc, it);
+            if (!solveLU(n, A, b, vn)) break;
+            let md = 0;
+            for (let i = 0; i < n; i++) {
+              const cval = Math.max(-50, Math.min(50, vn[i]));
+              md = Math.max(md, Math.abs(cval - v[i]));
+              v[i] = cval;
+            }
+            if (md < 1.5e-4) break;
+          }
+        }
+        for (let i = 0; i < caps.length; i++) {
+          const c = caps[i], vnow = (c.a > 0 ? v[c.a - 1] : 0) - (c.b > 0 ? v[c.b - 1] : 0);
+          c.ip = c.geq * (vnow - c.vp) - c.ip; c.vp = vnow;
+        }
+        for (let i = 0; i < inds.length; i++) {
+          const l = inds[i], vnow = (l.a > 0 ? v[l.a - 1] : 0) - (l.b > 0 ? v[l.b - 1] : 0);
+          l.ip = l.ip + l.geq * (vnow + l.vp); l.vp = vnow;
+        }
+        const raw = outNode > 0 ? v[outNode - 1] : 0;
+        const y = raw - dcX1 + dcR * dcY1;
+        dcX1 = raw; dcY1 = y;
+        return isFinite(y) ? y : 0;
+      }
+    };
+  }
+
+  // --- UI State ---
+  const st = {
+    preset: 1,
+    components: parseDSL(PRESETS[1].dsl),
+    undo: [],
+    selectedIdx: -1,
+    tool: "select",
+    toolVal: "10k",
+    toolExtra: "1,A",
+    pendingPins: []
+  };
+
+  const getControls = () => ({
+    pots: [
+      parseFloat(document.getElementById("pot1").value),
+      parseFloat(document.getElementById("pot2").value),
+      parseFloat(document.getElementById("pot3").value),
+      parseFloat(document.getElementById("pot4").value)
+    ],
+    vcc: parseFloat(document.getElementById("vcc").value),
+    inGain: Math.pow(10, parseFloat(document.getElementById("inDb").value) / 20)
+  });
+
+  function svgEl(tag, attrs) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function resistorBands(valStr) {
+    let r = Math.max(1, parseEngVal(valStr));
+    let exp = Math.floor(Math.log10(r)) - 1;
+    let sig = Math.round(r / Math.pow(10, exp));
+    if (sig >= 100) { sig = Math.round(sig / 10); exp++; }
+    if (sig < 10) sig = 10;
+    return [EIA_COLORS[Math.floor(sig / 10) % 10], EIA_COLORS[sig % 10], exp === -1 ? "#d4af37" : (EIA_COLORS[Math.max(0, Math.min(9, exp))] || "#111"), "#d4af37"];
+  }
+
+  function renderBoard() {
+    const svg = document.getElementById("boardSvg");
+    svg.innerHTML = "";
+    svg.appendChild(svgEl("rect", { x:54, y:10, width:712, height:266, rx:8, fill:"#f2efe7", stroke:"#9ca3af", "stroke-width":1.5 }));
+    svg.appendChild(svgEl("rect", { x:64, y:18, width:692, height:32, rx:3, fill:"#e7e3d8" }));
+    svg.appendChild(svgEl("rect", { x:64, y:244, width:692, height:28, rx:3, fill:"#e7e3d8" }));
+    svg.appendChild(svgEl("line", { x1:68, y1:20, x2:752, y2:20, stroke:"#dc2626", "stroke-width":2 }));
+    svg.appendChild(svgEl("line", { x1:68, y1:48, x2:752, y2:48, stroke:"#2563eb", "stroke-width":2 }));
+    svg.appendChild(svgEl("line", { x1:68, y1:246, x2:752, y2:246, stroke:"#2563eb", "stroke-width":2 }));
+    svg.appendChild(svgEl("line", { x1:68, y1:274, x2:752, y2:274, stroke:"#dc2626", "stroke-width":2 }));
+    svg.appendChild(svgEl("rect", { x:64, y:145, width:692, height:10, rx:2, fill:"#d6d2c7", stroke:"#bbb6a8", "stroke-width":0.8 }));
+
+    svg.appendChild(svgEl("rect", { x:8, y:124, width:40, height:52, rx:5, fill:"#1e293b", stroke:"#f97316", "stroke-width":1.4 }));
+    const inT = svgEl("text", { x:28, y:138, "text-anchor":"middle", "font-size":"10", "font-weight":"800", fill:"#fb923c" }); inT.textContent = "IN"; svg.appendChild(inT);
+    svg.appendChild(svgEl("rect", { x:772, y:124, width:40, height:52, rx:5, fill:"#1e293b", stroke:"#22c55e", "stroke-width":1.4 }));
+    const outT = svgEl("text", { x:792, y:138, "text-anchor":"middle", "font-size":"10", "font-weight":"800", fill:"#4ade80" }); outT.textContent = "OUT"; svg.appendChild(outT);
+
+    [["+9V",29,"#dc2626"],["GND",45,"#2563eb"],["GND",255,"#2563eb"],["+9V",271,"#dc2626"]].forEach(r => {
+      const t = svgEl("text", { x:61, y:r[1], "text-anchor":"end", "font-size":"8", "font-weight":"800", fill:r[2] }); t.textContent = r[0]; svg.appendChild(t);
+    });
+    ["A","B","C","D","E","F","G","H","I","J"].forEach(r => {
+      const t = svgEl("text", { x:61, y:ROW_Y[r]+3, "text-anchor":"end", "font-size":"8.5", "font-weight":"700", fill:"#64748b" }); t.textContent = r; svg.appendChild(t);
+    });
+    for (let col = 1; col <= 30; col++) {
+      const t = svgEl("text", { x:COL_START_X+(col-1)*COL_STEP_X, y:61, "text-anchor":"middle", "font-size":(col===1||col%5===0)?"8.5":"7", "font-weight":(col===1||col%5===0)?"800":"500", fill:(col===1||col%5===0)?"#334155":"#94a3b8" });
+      t.textContent = col; svg.appendChild(t);
+    }
+
+    const holeLayer = svgEl("g", {}), byStrip = {};
+    const holes = ["IN", "OUT"];
+    for (let c = 1; c <= 30; c++) ["VP","GN","A","B","C","D","E","F","G","H","I","J","GNB","VPB"].forEach(r => holes.push(r + c));
+    holes.forEach(h => {
+      const xy = holeToXY(h), sk = holeStripKey(h), isJ = h === "IN" || h === "OUT", isP = st.pendingPins.includes(h);
+      const box = svgEl("rect", { x:xy.x-(isJ?5:3.2), y:xy.y-(isJ?5:3.2), width:isJ?10:6.4, height:isJ?10:6.4, rx:isJ?5:1.2, fill:isP?"#f59e0b":(isJ?"#0f172a":"#3b4252"), stroke:isP?"#fef08a":(isJ?"#94a3b8":"#9ca3af"), "stroke-width":isP?1.8:0.8 });
+      holeLayer.appendChild(box);
+      (byStrip[sk] = byStrip[sk] || []).push(box);
+      const hit = svgEl("circle", { cx:xy.x, cy:xy.y, r:isJ?11:7.5, fill:"transparent", class:"bb-hole-hit" });
+      hit.addEventListener("mouseenter", () => (byStrip[sk] || []).forEach(e => { e.dataset.of = e.getAttribute("fill"); e.setAttribute("fill", "#f59e0b"); }));
+      hit.addEventListener("mouseleave", () => (byStrip[sk] || []).forEach(e => { if (e.dataset.of) e.setAttribute("fill", e.dataset.of); }));
+      hit.addEventListener("click", e => { e.stopPropagation(); onHoleClick(h); });
+      holeLayer.appendChild(hit);
+    });
+    svg.appendChild(holeLayer);
+
+    const wLayer = svgEl("g", {}), pLayer = svgEl("g", {});
+    st.components.forEach((c, idx) => {
+      const layer = c.type === "W" ? wLayer : pLayer;
+      const g = svgEl("g", { class: "bb-comp-group" + (idx === st.selectedIdx ? " bb-comp-selected" : "") });
+      g.addEventListener("click", e => { e.stopPropagation(); if (st.tool === "select") { st.selectedIdx = idx; renderInspector(); renderBoard(); } });
+      const pts = c.pins.map(holeToXY);
+      if (pts.some(p => !p)) return;
+      if (c.type === "W") {
+        const [p1, p2] = pts, col = WIRE_COLORS[c.val] || "#3b82f6";
+        const mx = (p1.x + p2.x) * 0.5, my = (p1.y + p2.y) * 0.5, dx = p2.x - p1.x, dy = p2.y - p1.y, dist = Math.hypot(dx, dy);
+        const lift = Math.min(18, Math.max(6, dist * 0.14));
+        const cx = mx + (dist > 1 ? -dy / dist : 0) * lift * 0.5, cy = my + (dist > 1 ? dx / dist : -1) * lift * 0.5 - 4;
+        const d = `M ${p1.x} ${p1.y} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${p2.x} ${p2.y}`;
+        g.appendChild(svgEl("path", { d, fill:"none", stroke:"rgba(0,0,0,0.4)", "stroke-width":4.2, "stroke-linecap":"round" }));
+        g.appendChild(svgEl("path", { d, fill:"none", stroke:col, "stroke-width":2.8, "stroke-linecap":"round" }));
+        pts.forEach(pt => g.appendChild(svgEl("circle", { cx:pt.x, cy:pt.y, r:2.5, fill:"#cbd5e1", stroke:"#0f172a", "stroke-width":0.8 })));
+      } else if (c.type === "R") {
+        const [p1, p2] = pts, mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+        g.appendChild(svgEl("line", { x1:p1.x, y1:p1.y, x2:p2.x, y2:p2.y, stroke:"#94a3b8", "stroke-width":2 }));
+        const bg = svgEl("g", { transform:`translate(${mx},${my}) rotate(${ang.toFixed(1)})` });
+        bg.appendChild(svgEl("rect", { x:-13, y:-4.5, width:26, height:9, rx:3, fill:"#e6c896", stroke:"#7c5f32", "stroke-width":0.9 }));
+        const bands = resistorBands(c.val);
+        [-8, -3.5, 1, 7].forEach((bx, bi) => bg.appendChild(svgEl("rect", { x:bx, y:-4.2, width:2.6, height:8.4, fill:bands[bi] })));
+        g.appendChild(bg);
+        const lb = svgEl("text", { x:mx, y:my-7, "text-anchor":"middle", "font-size":"8.5", "font-weight":"700", fill:"#1e293b", stroke:"#f1efe8", "stroke-width":2, "paint-order":"stroke" }); lb.textContent = c.val; g.appendChild(lb);
+      } else if (c.type === "C") {
+        const [p1, p2] = pts, mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, elec = parseEngVal(c.val) >= 1e-6;
+        g.appendChild(svgEl("line", { x1:p1.x, y1:p1.y, x2:p2.x, y2:p2.y, stroke:"#94a3b8", "stroke-width":1.8 }));
+        if (elec) {
+          g.appendChild(svgEl("circle", { cx:mx, cy:my, r:8.5, fill:"#1d4ed8", stroke:"#0f172a", "stroke-width":1 }));
+          g.appendChild(svgEl("path", { d:`M ${mx+3.5} ${my-7.5} A 8.5 8.5 0 0 1 ${mx+3.5} ${my+7.5}`, fill:"none", stroke:"#cbd5e1", "stroke-width":2.4 }));
+        } else {
+          g.appendChild(svgEl("ellipse", { cx:mx, cy:my, rx:8, ry:6, fill:"#d97706", stroke:"#78350f", "stroke-width":1 }));
+        }
+        const lb = svgEl("text", { x:mx, y:my-9.5, "text-anchor":"middle", "font-size":"8.5", "font-weight":"700", fill:"#1e293b", stroke:"#f1efe8", "stroke-width":2, "paint-order":"stroke" }); lb.textContent = c.val; g.appendChild(lb);
+      } else if (c.type === "L") {
+        const [p1, p2] = pts, mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+        g.appendChild(svgEl("line", { x1:p1.x, y1:p1.y, x2:p2.x, y2:p2.y, stroke:"#94a3b8", "stroke-width":1.8 }));
+        const bg = svgEl("g", { transform:`translate(${mx},${my}) rotate(${ang.toFixed(1)})` });
+        bg.appendChild(svgEl("rect", { x:-12, y:-5, width:24, height:10, rx:4, fill:"#b45309", stroke:"#451a03", "stroke-width":1 }));
+        g.appendChild(bg);
+      } else if (c.type === "D") {
+        const [p1, p2] = pts, mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+        g.appendChild(svgEl("line", { x1:p1.x, y1:p1.y, x2:p2.x, y2:p2.y, stroke:"#94a3b8", "stroke-width":1.8 }));
+        if (c.val === "LED_RED" || c.val === "LED_GRN") {
+          g.appendChild(svgEl("circle", { cx:mx, cy:my, r:7.5, fill:c.val==="LED_RED"?"#ef4444":"#22c55e", stroke:"#0f172a", "stroke-width":1 }));
+          g.appendChild(svgEl("circle", { cx:mx-2, cy:my-2, r:2.3, fill:"#fff", opacity:"0.65" }));
+        } else {
+          const bg = svgEl("g", { transform:`translate(${mx},${my}) rotate(${ang.toFixed(1)})` });
+          bg.appendChild(svgEl("rect", { x:-10, y:-4, width:20, height:8, rx:2.5, fill:c.val==="1N34A"?"#f59e0b":"#ea580c", stroke:"#0f172a", "stroke-width":0.9 }));
+          bg.appendChild(svgEl("rect", { x:4.5, y:-3.7, width:3, height:7.4, fill:"#111827" }));
+          g.appendChild(bg);
+        }
+        const lb = svgEl("text", { x:mx, y:my-8.5, "text-anchor":"middle", "font-size":"8", "font-weight":"700", fill:"#1e293b", stroke:"#f1efe8", "stroke-width":2, "paint-order":"stroke" }); lb.textContent = c.val; g.appendChild(lb);
+      } else if (c.type === "Q") {
+        const [pc, pb, pe] = pts, cx = (pc.x + pb.x + pe.x) / 3, cy = (pc.y + pb.y + pe.y) / 3 - 10;
+        [pc, pb, pe].forEach((pt, pi) => {
+          g.appendChild(svgEl("line", { x1:pt.x, y1:pt.y, x2:cx, y2:cy, stroke:"#64748b", "stroke-width":1.8 }));
+          const t = svgEl("text", { x:pt.x, y:pt.y+9, "text-anchor":"middle", "font-size":"7.5", "font-weight":"800", fill:"#0f172a" }); t.textContent = ["C","B","E"][pi]; g.appendChild(t);
+        });
+        if (c.val === "AC128") {
+          g.appendChild(svgEl("circle", { cx, cy, r:10, fill:"#cbd5e1", stroke:"#334155", "stroke-width":1.2 }));
+        } else {
+          g.appendChild(svgEl("path", { d:`M ${cx-10} ${cy+5} L ${cx+10} ${cy+5} A 10 10 0 1 0 ${cx-10} ${cy+5} Z`, fill:"#1e293b", stroke:"#020617", "stroke-width":1 }));
+        }
+        const lb = svgEl("text", { x:cx, y:cy-11, "text-anchor":"middle", "font-size":"8.5", "font-weight":"800", fill:"#0f172a", stroke:"#f1efe8", "stroke-width":2.2, "paint-order":"stroke" }); lb.textContent = c.id + " " + c.val; g.appendChild(lb);
+      } else if (c.type === "P") {
+        const [p1, pw, p3] = pts, cx = (p1.x + pw.x + p3.x) / 3, cy = (p1.y + pw.y + p3.y) / 3 - 8;
+        const pNum = (c.extra || "1,A").split(",")[0];
+        [p1, pw, p3].forEach((pt, pi) => {
+          g.appendChild(svgEl("line", { x1:pt.x, y1:pt.y, x2:cx, y2:cy, stroke:"#64748b", "stroke-width":1.8 }));
+          g.appendChild(svgEl("circle", { cx:pt.x, cy:pt.y, r:2.2, fill:pi===1?"#f59e0b":"#94a3b8" }));
+        });
+        g.appendChild(svgEl("rect", { x:cx-12, y:cy-9, width:24, height:18, rx:3, fill:"#0369a1", stroke:"#0c4a6e", "stroke-width":1.1 }));
+        g.appendChild(svgEl("circle", { cx, cy, r:5.5, fill:"#e2e8f0", stroke:"#0c4a6e", "stroke-width":0.9 }));
+        g.appendChild(svgEl("line", { x1:cx-3.5, y1:cy, x2:cx+3.5, y2:cy, stroke:"#0c4a6e", "stroke-width":1.4 }));
+        const lb = svgEl("text", { x:cx, y:cy-11, "text-anchor":"middle", "font-size":"8.5", "font-weight":"800", fill:"#0369a1", stroke:"#f1efe8", "stroke-width":2.2, "paint-order":"stroke" }); lb.textContent = "K" + pNum + " " + c.val; g.appendChild(lb);
+      } else if (c.type === "O") {
+        const [pp, pm, po] = pts, cx = (pp.x + pm.x + po.x) / 3, cy = (pp.y + pm.y + po.y) / 3;
+        [pp, pm, po].forEach((pt, pi) => {
+          g.appendChild(svgEl("line", { x1:pt.x, y1:pt.y, x2:cx, y2:cy, stroke:"#94a3b8", "stroke-width":2 }));
+          const t = svgEl("text", { x:pt.x, y:pt.y-5, "text-anchor":"middle", "font-size":"8", "font-weight":"800", fill:"#dc2626" }); t.textContent = ["+","-","O"][pi]; g.appendChild(t);
+        });
+        g.appendChild(svgEl("rect", { x:cx-17, y:cy-11, width:34, height:22, rx:2, fill:"#18181b", stroke:"#52525b", "stroke-width":1.1 }));
+        const lb = svgEl("text", { x:cx+2, y:cy+3, "text-anchor":"middle", "font-size":"8", "font-weight":"700", fill:"#e4e4e7" }); lb.textContent = c.val; g.appendChild(lb);
+      }
+      layer.appendChild(g);
+    });
+    svg.appendChild(wLayer);
+    svg.appendChild(pLayer);
+  }
+
+  function renderToolOpts() {
+    const box = document.getElementById("toolOpts");
+    box.innerHTML = "";
+    if (st.tool === "select") { box.textContent = "Hover holes to trace tie-strips · Click parts to edit"; return; }
+    const cfg = TOOL_DEFAULTS[st.tool], step = st.pendingPins.length;
+    const sp = document.createElement("span");
+    sp.className = "font-semibold text-[var(--primary)]";
+    sp.textContent = `[${step + 1}/${cfg.pins}] Click ${cfg.prompts[step]}:`;
+    box.appendChild(sp);
+    const addSel = (opts, cur, cb) => {
+      const s = document.createElement("select");
+      s.className = "bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-1.5 py-0.5 text-xs";
+      opts.forEach(o => { const op = document.createElement("option"); op.value = o; op.textContent = o; if (o === cur) op.selected = true; s.appendChild(op); });
+      s.onchange = () => cb(s.value);
+      box.appendChild(s);
+    };
+    if (st.tool === "W") addSel(Object.keys(WIRE_COLORS), st.toolVal, v => st.toolVal = v);
+    else if (st.tool === "R") addSel(["100","220","390","470","1k","2.2k","4.7k","10k","22k","33k","47k","100k","470k","1M","2.2M"], st.toolVal, v => st.toolVal = v);
+    else if (st.tool === "C") addSel(["100p","1n","10n","22n","47n","100n","1u","2.2u","4.7u","10u","22u","47u"], st.toolVal, v => st.toolVal = v);
+    else if (st.tool === "L") addSel(["10m","50m","100m","500m"], st.toolVal, v => st.toolVal = v);
+    else if (st.tool === "D") addSel(Object.keys(DIODES), st.toolVal, v => st.toolVal = v);
+    else if (st.tool === "Q") addSel(Object.keys(BJTS), st.toolVal, v => st.toolVal = v);
+    else if (st.tool === "O") addSel(Object.keys(OPAMPS), st.toolVal, v => st.toolVal = v);
+    else if (st.tool === "P") {
+      addSel(["1k","5k","10k","20k","50k","100k","250k","500k"], st.toolVal, v => st.toolVal = v);
+      const ep = st.toolExtra.split(",");
+      addSel(["1","2","3","4"], ep[0], v => st.toolExtra = v + "," + (st.toolExtra.split(",")[1] || "A"));
+      addSel(["A","B","C"], ep[1], v => st.toolExtra = (st.toolExtra.split(",")[0] || "1") + "," + v);
+    }
+  }
+
+  function renderInspector() {
+    const bar = document.getElementById("inspectorBar");
+    bar.innerHTML = "";
+    if (st.selectedIdx < 0 || st.selectedIdx >= st.components.length) {
+      const sp = document.createElement("span");
+      sp.className = "text-[var(--muted-foreground)]";
+      sp.textContent = "Click any part to edit its value/model (try swapping diodes to LED_RED or transistors to AC128!), or choose a tool above to add parts.";
+      bar.appendChild(sp);
+      return;
+    }
+    const c = st.components[st.selectedIdx];
+    const left = document.createElement("div");
+    left.className = "flex flex-wrap items-center gap-2";
+    const badge = document.createElement("span");
+    badge.className = "px-2 py-0.5 rounded bg-[var(--primary)]/20 text-[var(--primary)] font-mono font-bold";
+    badge.textContent = `${c.id} (${c.type}) [${c.pins.join(" → ")}]`;
+    left.appendChild(badge);
+
+    const commit = () => { renderBoard(); runScope(); };
+    if (["R","C","L","P"].includes(c.type)) {
+      const inp = document.createElement("input");
+      inp.value = c.val;
+      inp.className = "w-20 bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-0.5 font-mono text-xs";
+      inp.onchange = () => { if (inp.value.trim()) { st.undo.push(serializeDSL(st.components)); c.val = inp.value.trim(); commit(); } };
+      left.appendChild(inp);
+    } else {
+      const opts = c.type === "D" ? Object.keys(DIODES) : c.type === "Q" ? Object.keys(BJTS) : c.type === "O" ? Object.keys(OPAMPS) : Object.keys(WIRE_COLORS);
+      const s = document.createElement("select");
+      s.className = "bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-0.5 text-xs";
+      opts.forEach(o => { const op = document.createElement("option"); op.value = o; op.textContent = o; if (o === c.val) op.selected = true; s.appendChild(op); });
+      s.onchange = () => { st.undo.push(serializeDSL(st.components)); c.val = s.value; commit(); };
+      left.appendChild(s);
+    }
+    if (c.type === "D" || c.type === "C") {
+      const flip = document.createElement("button");
+      flip.className = "px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-semibold";
+      flip.textContent = "Flip Polarity";
+      flip.onclick = () => { st.undo.push(serializeDSL(st.components)); c.pins = [c.pins[1], c.pins[0]]; renderInspector(); commit(); };
+      left.appendChild(flip);
+    }
+    const del = document.createElement("button");
+    del.className = "px-2 py-0.5 rounded border border-red-500/40 text-red-500 bg-red-500/10 text-xs font-semibold";
+    del.textContent = "Delete";
+    del.onclick = () => { st.undo.push(serializeDSL(st.components)); st.components.splice(st.selectedIdx, 1); st.selectedIdx = -1; renderInspector(); commit(); };
+    left.appendChild(del);
+    bar.appendChild(left);
+  }
+
+  function onHoleClick(h) {
+    if (st.tool === "select") { st.selectedIdx = -1; renderInspector(); renderBoard(); return; }
+    const cfg = TOOL_DEFAULTS[st.tool];
+    st.pendingPins.push(h);
+    if (st.pendingPins.length >= cfg.pins) {
+      st.undo.push(serializeDSL(st.components));
+      const pfx = st.tool === "O" ? "U" : st.tool;
+      let mx = 0;
+      st.components.forEach(c => { if (c.id.startsWith(pfx)) mx = Math.max(mx, parseInt(c.id.slice(pfx.length), 10) || 0); });
+      st.components.push({ type: st.tool, id: pfx + (mx + 1), pins: st.pendingPins.slice(), val: st.toolVal, extra: st.tool === "P" ? st.toolExtra : "" });
+      st.selectedIdx = st.components.length - 1;
+      st.pendingPins = [];
+      renderToolOpts(); renderInspector(); renderBoard(); runScope();
+    } else {
+      renderToolOpts(); renderBoard();
+    }
+  }
+
+  // --- Oscilloscope Simulation ---
+  let lastScope = null;
+  function runScope() {
+    const { pots, vcc, inGain } = getControls();
+    const sr = 24000, freq = 200;
+    const sim = compileCircuit(st.components, sr, vcc, pots);
+    const badge = document.getElementById("statusBadge");
+    if (sim.status === 0) {
+      badge.className = "px-2.5 py-1 rounded-full text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/40";
+      badge.textContent = `OK · ${sim.numNodes} nodes`;
+    } else if (sim.status === 1) {
+      badge.className = "px-2.5 py-1 rounded-full text-xs font-mono font-semibold bg-amber-500/15 text-amber-500 border border-amber-500/40";
+      badge.textContent = "OPEN PATH";
+    } else {
+      badge.className = "px-2.5 py-1 rounded-full text-xs font-mono font-semibold bg-red-500/15 text-red-500 border border-red-500/40";
+      badge.textContent = "SHORTED RAIL!";
+    }
+
+    const warmup = 1800, nShow = 360; // 3 full cycles of 200 Hz
+    const vinAmp = 0.25 * inGain;
+    for (let i = 0; i < warmup; i++) sim.step(vinAmp * Math.sin(2 * Math.PI * freq * i / sr));
+    const dry = new Float64Array(nShow), wet = new Float64Array(nShow);
+    let sq = 0, pkP = 0, pkN = 0;
+    for (let i = 0; i < nShow; i++) {
+      const x = vinAmp * Math.sin(2 * Math.PI * freq * (warmup + i) / sr);
+      const y = sim.step(x);
+      dry[i] = x; wet[i] = y;
+      sq += y * y;
+      if (y > pkP) pkP = y;
+      if (y < pkN) pkN = y;
+    }
+    const rms = Math.sqrt(sq / nShow);
+    // Compute THD (harmonics 1..6)
+    let f1 = 0, hSq = 0;
+    for (let h = 1; h <= 6; h++) {
+      let re = 0, im = 0;
+      const w = 2 * Math.PI * freq * h / sr;
+      for (let i = 0; i < nShow; i++) { re += wet[i] * Math.cos(w * i); im += wet[i] * Math.sin(w * i); }
+      const amp = 2 * Math.hypot(re, im) / nShow;
+      if (h === 1) f1 = amp; else hSq += amp * amp;
+    }
+    const thd = f1 > 1e-5 ? (100 * Math.sqrt(hSq) / f1) : 0;
+    document.getElementById("scopeMetrics").textContent = `RMS: ${rms.toFixed(3)} V · Peaks: [${pkN.toFixed(2)}, +${pkP.toFixed(2)}] V · THD: ${thd.toFixed(1)}%`;
+    lastScope = { dry, wet, vinAmp, pkMax: Math.max(Math.abs(pkP), Math.abs(pkN), vinAmp, 0.1) };
+    drawScope();
+  }
+
+  function drawScope() {
+    if (!lastScope) return;
+    const canvas = document.getElementById("scopeCanvas");
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth || 700, h = canvas.clientHeight || 160;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    const isLight = document.documentElement.classList.contains("light");
+    ctx.fillStyle = isLight ? "#f8fafc" : "#0b0f17";
+    ctx.fillRect(0, 0, w, h);
+
+    // Grid
+    ctx.strokeStyle = isLight ? "rgba(15,23,42,0.1)" : "rgba(148,163,184,0.14)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) { const y = h * i / 4; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    for (let i = 1; i < 8; i++) { const x = w * i / 8; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+
+    const plot = (arr, color, scaleY, lw) => {
+      ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+      for (let i = 0; i < arr.length; i++) {
+        const x = (i / (arr.length - 1)) * w;
+        const y = h * 0.5 - (arr[i] / scaleY) * (h * 0.42);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    };
+    plot(lastScope.dry, "#38bdf8", Math.max(lastScope.vinAmp * 1.15, 0.05), 1.5);
+    plot(lastScope.wet, "#f59e0b", lastScope.pkMax * 1.1, 2.2);
+  }
+
+  // --- Web Audio Karplus-Strong Guitar Synth -> Real MNA Breadboard Circuit! ---
+  let audioCtx = null;
+  function playGuitarThroughBreadboard(riffMode) {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const sr = 24000;
+    const dur = riffMode ? 2.4 : 1.1;
+    const len = Math.floor(sr * dur);
+    const dry = new Float32Array(len);
+
+    // Karplus-Strong plucked electric guitar string helper
+    const addPluck = (freq, startSec, amp) => {
+      const start = Math.floor(startSec * sr);
+      const pLen = Math.max(16, Math.round(sr / freq));
+      const ring = new Float32Array(pLen);
+      for (let i = 0; i < pLen; i++) ring[i] = (Math.random() * 2 - 1) * amp;
+      let idx = 0;
+      for (let i = start; i < len; i++) {
+        const next = (idx + 1) % pLen;
+        const v = 0.996 * 0.5 * (ring[idx] + ring[next]);
+        ring[idx] = v;
+        dry[i] += v;
+        idx = next;
+      }
+    };
+
+    if (riffMode) {
+      // Classic blues/rock E-minor power riff
+      addPluck(82.41, 0.00, 0.40); addPluck(123.47, 0.01, 0.30); addPluck(164.81, 0.02, 0.25);
+      addPluck(98.00, 0.55, 0.38); addPluck(146.83, 0.56, 0.28);
+      addPluck(110.00, 1.05, 0.42); addPluck(164.81, 1.06, 0.30);
+      addPluck(82.41, 1.55, 0.45); addPluck(123.47, 1.56, 0.32);
+    } else {
+      addPluck(110.0, 0.00, 0.45);
+    }
+
+    const { pots, vcc, inGain } = getControls();
+    const sim = compileCircuit(st.components, sr, vcc, pots);
+    for (let i = 0; i < 400; i++) sim.step(0);
+
+    const outBuf = audioCtx.createBuffer(1, len, sr);
+    const ch = outBuf.getChannelData(0);
+    let maxAbs = 1e-4;
+    for (let i = 0; i < len; i++) {
+      const y = sim.step(dry[i] * inGain);
+      ch[i] = y;
+      if (Math.abs(y) > maxAbs) maxAbs = Math.abs(y);
+    }
+    // Gentle playback normalization so quiet vs loud pedals are comfortable on headphones
+    const norm = Math.min(1.8, 0.75 / maxAbs);
+    for (let i = 0; i < len; i++) ch[i] = Math.tanh(ch[i] * norm);
+
+    const src = audioCtx.createBufferSource();
+    src.buffer = outBuf;
+    src.connect(audioCtx.destination);
+    src.start();
+  }
+
+  // --- Event Wiring ---
+  function loadPreset(idx) {
+    st.preset = idx;
+    st.components = parseDSL(PRESETS[idx].dsl);
+    st.selectedIdx = -1;
+    st.pendingPins = [];
+    for (let i = 0; i < 4; i++) {
+      document.getElementById("lblPot" + (i + 1)).textContent = PRESETS[idx].pots[i];
+      const inp = document.getElementById("pot" + (i + 1));
+      inp.value = PRESETS[idx].defaults[i];
+      document.getElementById("valPot" + (i + 1)).textContent = Math.round(inp.value * 100) + "%";
+    }
+    renderToolOpts(); renderInspector(); renderBoard(); runScope();
+  }
+
+  document.getElementById("presetSel").addEventListener("change", e => loadPreset(parseInt(e.target.value, 10)));
+  ["pot1","pot2","pot3","pot4","vcc","inDb"].forEach(id => {
+    document.getElementById(id).addEventListener("input", e => {
+      const v = parseFloat(e.target.value);
+      if (id === "vcc") document.getElementById("valVcc").textContent = v.toFixed(1) + " V";
+      else if (id === "inDb") document.getElementById("valIn").textContent = (v >= 0 ? "+" : "") + v.toFixed(1) + " dB";
+      else document.getElementById("val" + id.charAt(0).toUpperCase() + id.slice(1)).textContent = Math.round(v * 100) + "%";
+      runScope();
+    });
+  });
+
+  document.querySelectorAll(".tool-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      st.tool = btn.dataset.tool;
+      st.pendingPins = [];
+      if (TOOL_DEFAULTS[st.tool]) {
+        st.toolVal = TOOL_DEFAULTS[st.tool].val;
+        if (TOOL_DEFAULTS[st.tool].extra) st.toolExtra = TOOL_DEFAULTS[st.tool].extra;
+      }
+      document.querySelectorAll(".tool-btn").forEach(b => {
+        const active = b === btn;
+        b.className = "tool-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] " +
+          (active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--background)]");
+      });
+      renderToolOpts(); renderBoard();
+    });
+  });
+
+  document.getElementById("undoBtn").addEventListener("click", () => {
+    if (!st.undo.length) return;
+    st.components = parseDSL(st.undo.pop());
+    st.selectedIdx = -1; st.pendingPins = [];
+    renderInspector(); renderBoard(); runScope();
+  });
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    st.undo.push(serializeDSL(st.components));
+    st.components = []; st.selectedIdx = -1; st.pendingPins = [];
+    renderInspector(); renderBoard(); runScope();
+  });
+  document.getElementById("strumBtn").addEventListener("click", () => playGuitarThroughBreadboard(true));
+  document.getElementById("noteBtn").addEventListener("click", () => playGuitarThroughBreadboard(false));
+  window.addEventListener("themechange", drawScope);
+  window.addEventListener("resize", drawScope);
+
+  loadPreset(1);
+})();
+</script>
+</body>
+</html>
