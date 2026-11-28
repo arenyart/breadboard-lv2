@@ -17,7 +17,12 @@ Plug resistors, capacitors, inductors, silicon/germanium/LED diodes, NPN & PNP t
 | **05** | **LPB-1 Power Booster** | `2N5088` common-emitter boost (430k/43k divider, 10k/390Ω) | Pot 1: Boost |
 | **06** | **Op-Amp Overdrive** | `TL072` single-supply op-amp + anti-parallel `1N4148` feedback diodes + tone | Pot 1: Drive · Pot 2: Level · Pot 3: Tone |
 | **07** | **ProCo RAT** | `LM308` op-amp, dual `47Ω`/`560Ω` gain legs, `1N914` hard clip to ground, classic Filter | Pot 1: Distort · Pot 2: Volume · Pot 3: Filter |
-| **08** | **Blank Breadboard** | Clean `IN` → `OUT` jumper wire | Build from scratch! |
+| **08** | **Big Muff Pi** | 3× `2N5088` sustain + feedback `1N4148` clipping + iconic mid-scoop Tone stack | Pot 1: Sustain · Pot 2: Volume · Pot 3: Tone |
+| **09** | **Crybaby Inductor Wah** | `500mH` inductor + `2N3904` Miller-effect active resonant sweep (MIDI/expression mappable!) | Pot 1: Wah · Pot 2: Volume · Pot 3: Q Res |
+| **10** | **Green Ringer Octave-Up** | `2N5088` phase splitter + matched `1N34A` Ge full-wave frequency doubler + Mix | Pot 1: Drive · Pot 2: Volume · Pot 3: Oct Mix |
+| **11** | **Dallas Rangemaster** | `AC128` PNP Germanium treble booster with continuous Treble → Full-Range control | Pot 1: Boost · Pot 3: Range |
+| **12** | **3-Band Amp Tone Stack** | Classic Fender/Marshall passive Bass/Mid/Treble EQ + `TL072` makeup preamp | Pot 1: Bass · Pot 2: Mid · Pot 3: Treble · Pot 4: Level |
+| **13** | **Blank Breadboard** | Clean `IN` → `OUT` jumper wire | Build from scratch! |
 
 ---
 
