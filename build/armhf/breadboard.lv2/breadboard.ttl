@@ -2,6 +2,7 @@
 @prefix doap:  <http://usefulinc.com/ns/doap#> .
 @prefix foaf:  <http://xmlns.com/foaf/0.1/> .
 @prefix lv2:   <http://lv2plug.in/ns/lv2core#> .
+@prefix mod:   <http://moddevices.com/ns/mod#> .
 @prefix patch: <http://lv2plug.in/ns/ext/patch#> .
 @prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
@@ -20,10 +21,14 @@
 <https://github.com/breadboard-lv2/breadboard>
     a lv2:Plugin , lv2:SimulatorPlugin , lv2:DistortionPlugin ;
     doap:name "Analog Breadboard" ;
+    doap:homepage <https://github.com/arenyart/breadboard-lv2> ;
     doap:license <https://opensource.org/licenses/MIT> ;
     doap:maintainer [
-        foaf:name "ProtoLab DSP" ;
+        foaf:name "Andrew Enyart" ;
+        foaf:homepage <https://github.com/arenyart/breadboard-lv2> ;
     ] ;
+    mod:brand "Andrew Enyart" ;
+    mod:label "Breadboard" ;
     lv2:minorVersion 1 ;
     lv2:microVersion 0 ;
     lv2:requiredFeature urid:map ;
@@ -31,7 +36,9 @@
     lv2:extensionData work:interface , state:interface ;
     patch:writable <https://github.com/breadboard-lv2/breadboard#circuit> ;
     patch:readable <https://github.com/breadboard-lv2/breadboard#circuit> ;
-    rdfs:comment """Interactive analog solderless breadboard LV2 plugin for MODEP. Plug in resistors, capacitors, inductors, silicon/germanium/LED diodes, NPN/PNP transistors, op-amps, potentiometers, and jumper wires to digitally prototype real guitar effects pedals using real-time Modified Nodal Analysis (MNA) SPICE simulation.""" ;
+    rdfs:comment """Interactive analog solderless breadboard LV2 plugin for MODEP by Andrew Enyart. Plug in resistors, capacitors, inductors, silicon/germanium/LED diodes, NPN/PNP transistors, op-amps, potentiometers, and jumper wires to digitally prototype real guitar effects pedals using real-time Modified Nodal Analysis (MNA) SPICE simulation.
+
+Source & documentation: https://github.com/arenyart/breadboard-lv2""" ;
 
     lv2:port [
         a lv2:InputPort , lv2:AudioPort ;

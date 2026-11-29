@@ -39,25 +39,40 @@ struct DynInductor {
 };
 
 struct NLDiode {
-    int na, nc;
+    int na, nc;       // original 1-based nodes (0 = GND)
+    int ma, mc;       // reduced 0-based nonlinear indices (-1 = GND)
     DiodeParams p;
+    double inv_nvt;
     double vcrit;
     double vd_prev;
+    double vd_lu;
 };
 
 struct NLBJT {
-    int nc, nb, ne;
+    int nc, nb, ne;   // original 1-based nodes (0 = GND)
+    int mc, mb, me;   // reduced 0-based nonlinear indices (-1 = GND)
     BJTParams p;
+    double p_sign;
+    double inv_nvtf;
+    double inv_nvtr;
+    double inv_bf;
+    double inv_br;
+    double ileak;
     double vcrit_f;
     double vcrit_r;
     double vbe_prev;
     double vbc_prev;
+    double vbe_lu;
+    double vbc_lu;
 };
 
 struct NLOpAmp {
-    int np, nm, no;
+    int np, nm, no;   // original 1-based nodes (0 = GND)
+    int mp, mm, mo;   // reduced 0-based nonlinear indices (-1 = GND)
     OpAmpParams p;
+    double go;
     double vdiff_prev;
+    double vdiff_lu;
 };
 
 // Simple 2nd-order Butterworth low-pass biquad for oversampling anti-aliasing
@@ -102,6 +117,7 @@ public:
     // Diagnostics
     CircuitStatus status() const { return status_; }
     int numNodes() const { return num_nodes_; }
+    int numNonlinearNodes() const { return num_nl_; }
     int inNode() const { return in_node_; }
     int outNode() const { return out_node_; }
     int vccNode() const { return vcc_node_; }
@@ -116,8 +132,22 @@ public:
 
 private:
     void rebuildStaticLinear(bool dc_mode);
+    void buildPartition();
+    bool rebuildSchur(const std::array<double, 4>& pots);
     double stepSubsample(double vin_volts, double vcc_volts, const std::array<double, 4>& pots);
+    void evalNLResidual(const double* __restrict__ v_nl,
+                        const double* __restrict__ b_red,
+                        double vcc_volts,
+                        double* __restrict__ r_out) const;
+    bool junctionDriftOk(const double* __restrict__ v_nl, double vcc_volts) const;
     bool solveLinearSystem(int n, double* A, double* b, double* x) const;
+    bool luFactor(int n, double* __restrict__ LU, int* __restrict__ perm) const;
+    void luSolve(int n, const double* __restrict__ LU, const int* __restrict__ perm,
+                 const double* __restrict__ b, double* __restrict__ x) const;
+    void luSolveNeg(int n, const double* __restrict__ LU, const int* __restrict__ perm,
+                    const double* __restrict__ b, double* __restrict__ x) const;
+    bool invertAndSolveBlock(int L, int M, const double* G_LL, const double* G_LM,
+                             double* G_LL_inv, double* W) const;
 
     inline void stampG(double* A, int n, int a, int b, double g) const {
         if (a > 0) A[(a - 1) * n + (a - 1)] += g;
@@ -128,11 +158,35 @@ private:
         }
     }
 
+    inline void stampG0(double* A, int m, int a, int b, double g) const {
+        if (a >= 0) A[a * m + a] += g;
+        if (b >= 0) A[b * m + b] += g;
+        if (a >= 0 && b >= 0) {
+            A[a * m + b] -= g;
+            A[b * m + a] -= g;
+        }
+    }
+
     CircuitStatus status_ = CircuitStatus::OpenPath;
     int num_nodes_ = 0;
     int vcc_node_ = -1;
     int in_node_ = -1;
     int out_node_ = -1;
+
+    // Exact Schur Complement partition: N = num_lin_ + num_nl_
+    int num_lin_ = 0;
+    int num_nl_ = 0;
+    std::array<int, kMaxSolverNodes> lin_nodes_{}; // 0..L-1 -> 1-based original node
+    std::array<int, kMaxSolverNodes> nl_nodes_{};  // 0..M-1 -> 1-based original node
+
+    // Compact active/needed linear subcircuit index lists (skip pure passive resistor nodes)
+    int num_active_b_lin_ = 0;
+    int num_needed_v_lin_ = 0;
+    std::array<int, kMaxSolverNodes> active_b_lin_{};  // 0..Kb-1 -> 0..L-1 linear index
+    std::array<int, kMaxSolverNodes> active_b_orig_{}; // 0..Kb-1 -> 0..N-1 original index
+    std::array<int, kMaxSolverNodes> needed_v_lin_{};  // 0..Kv-1 -> 0..L-1 linear index
+    std::array<int, kMaxSolverNodes> needed_v_orig_{}; // 0..Kv-1 -> 0..N-1 original index
+    bool schur_valid_ = false;
 
     double sample_rate_ = 48000.0;
     int oversample_ = 2;
@@ -155,6 +209,25 @@ private:
     std::array<double, kMaxSolverNodes * kMaxSolverNodes> G_static_{};
     // Cached static + potentiometer conductance matrix (rebuilt only when pots move)
     std::array<double, kMaxSolverNodes * kMaxSolverNodes> G_lin_pots_{};
+    // Precomputed Schur complement blocks (rebuilt only when pots move)
+    std::array<double, kMaxSolverNodes * kMaxSolverNodes> G_LL_inv_{}; // L x L
+    std::array<double, kMaxSolverNodes * kMaxSolverNodes> G_LM_{};     // L x M
+    std::array<double, kMaxSolverNodes * kMaxSolverNodes> W_schur_{};  // L x M = G_LL^{-1} * G_LM
+    std::array<double, kMaxSolverNodes * kMaxSolverNodes> S_schur_{};  // M x M = G_MM - G_LM^T * W
+
+    // Compact sliced Schur blocks for branchless hot-loop dot products
+    std::array<double, kMaxSolverNodes * kMaxSolverNodes> W_act_T_{};   // M x Kb
+    std::array<double, kMaxSolverNodes * kMaxSolverNodes> G_inv_sub_{}; // Kv x Kb
+    std::array<double, kMaxSolverNodes * kMaxSolverNodes> W_need_{};    // Kv x M
+
+    // Cached LU factorization of the M x M nonlinear Jacobian for Quasi-Newton reuse
+    std::array<double, kMaxSolverNodes * kMaxSolverNodes> LU_cache_{};
+    std::array<int, kMaxSolverNodes> perm_cache_{};
+    std::array<double, kMaxSolverNodes> dv_nl_prev_{};
+    double vcc_lu_cached_ = -1.0;
+    bool lu_valid_ = false;
+    bool has_dv_prev_ = false;
+
     std::array<double, 4> pots_cached_{-1.0, -1.0, -1.0, -1.0};
     bool lin_pots_dirty_ = true;
 

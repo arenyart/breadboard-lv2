@@ -40,6 +40,13 @@ bool MNASolver::compile(const CompiledNetlist& net,
     vcc_node_ = net.vcc_node;
     in_node_ = net.in_node;
     out_node_ = net.out_node;
+    num_lin_ = 0;
+    num_nl_ = 0;
+    num_active_b_lin_ = 0;
+    num_needed_v_lin_ = 0;
+    schur_valid_ = false;
+    lu_valid_ = false;
+    has_dv_prev_ = false;
 
     resistors_.clear();
     pots_.clear();
@@ -51,6 +58,7 @@ bool MNASolver::compile(const CompiledNetlist& net,
 
     v_sol_.fill(0.0);
     v_next_.fill(0.0);
+    dv_nl_prev_.fill(0.0);
     G_static_.fill(0.0);
 
     vcc_smooth_ = initial_vcc;
@@ -121,7 +129,7 @@ bool MNASolver::compile(const CompiledNetlist& net,
                     const DiodeParams& dp = lookupDiode(c.model);
                     double nvt = dp.n * kVt;
                     double vcrit = nvt * std::log(nvt / (1.41421356237 * dp.Is));
-                    diodes_.push_back({na, nc, dp, vcrit, 0.0});
+                    diodes_.push_back({na, nc, -1, -1, dp, 1.0 / nvt, vcrit, 0.0, 0.0});
                 }
                 break;
             }
@@ -129,11 +137,14 @@ bool MNASolver::compile(const CompiledNetlist& net,
                 int nc = c.nodes[0], nb = c.nodes[1], ne = c.nodes[2];
                 if (!(nc == nb && nb == ne)) {
                     const BJTParams& bp = lookupBJT(c.model);
+                    double p_sign = bp.is_pnp ? -1.0 : 1.0;
                     double nvtf = bp.nf * kVt;
                     double nvtr = bp.nr * kVt;
                     double vcrit_f = nvtf * std::log(nvtf / (1.41421356237 * bp.Is));
                     double vcrit_r = nvtr * std::log(nvtr / (1.41421356237 * bp.Is));
-                    bjts_.push_back({nc, nb, ne, bp, vcrit_f, vcrit_r, 0.0, 0.0});
+                    bjts_.push_back({nc, nb, ne, -1, -1, -1, bp, p_sign,
+                                     1.0 / nvtf, 1.0 / nvtr, 1.0 / bp.Bf, 1.0 / bp.Br,
+                                     p_sign * bp.Icbo, vcrit_f, vcrit_r, 0.0, 0.0, 0.0, 0.0});
                 }
                 break;
             }
@@ -141,17 +152,99 @@ bool MNASolver::compile(const CompiledNetlist& net,
                 int np = c.nodes[0], nm = c.nodes[1], no = c.nodes[2];
                 if (no > 0) {
                     const OpAmpParams& op = lookupOpAmp(c.model);
-                    opamps_.push_back({np, nm, no, op, 0.0});
+                    opamps_.push_back({np, nm, no, -1, -1, -1, op, 1.0 / op.Rout, 0.0, 0.0});
                 }
                 break;
             }
         }
     }
 
+    buildPartition();
+
     // Solve DC operating point to pre-charge capacitors & initialize DC blocker
     solveDC(initial_vcc, initial_pots);
     rebuildStaticLinear(false);
+    rebuildSchur(initial_pots);
     return true;
+}
+
+void MNASolver::buildPartition() {
+    bool is_nl[kMaxSolverNodes + 1];
+    bool has_rhs[kMaxSolverNodes + 1];
+    bool need_v[kMaxSolverNodes + 1];
+    std::memset(is_nl, 0, sizeof(is_nl));
+    std::memset(has_rhs, 0, sizeof(has_rhs));
+    std::memset(need_v, 0, sizeof(need_v));
+
+    for (const auto& d : diodes_) {
+        if (d.na > 0) is_nl[d.na] = true;
+        if (d.nc > 0) is_nl[d.nc] = true;
+    }
+    for (const auto& q : bjts_) {
+        if (q.nc > 0) is_nl[q.nc] = true;
+        if (q.nb > 0) is_nl[q.nb] = true;
+        if (q.ne > 0) is_nl[q.ne] = true;
+    }
+    for (const auto& op : opamps_) {
+        if (op.np > 0) is_nl[op.np] = true;
+        if (op.nm > 0) is_nl[op.nm] = true;
+        if (op.no > 0) is_nl[op.no] = true;
+    }
+
+    // Track which nodes can ever receive RHS currents or have voltages read in transient steps
+    if (vcc_node_ > 0) has_rhs[vcc_node_] = true;
+    if (in_node_ > 0)  has_rhs[in_node_] = true;
+    if (out_node_ > 0) need_v[out_node_] = true;
+    for (const auto& c : caps_) {
+        if (c.n1 > 0) { has_rhs[c.n1] = true; need_v[c.n1] = true; }
+        if (c.n2 > 0) { has_rhs[c.n2] = true; need_v[c.n2] = true; }
+    }
+    for (const auto& l : inds_) {
+        if (l.n1 > 0) { has_rhs[l.n1] = true; need_v[l.n1] = true; }
+        if (l.n2 > 0) { has_rhs[l.n2] = true; need_v[l.n2] = true; }
+    }
+
+    int orig_to_nl[kMaxSolverNodes + 1];
+    std::fill(std::begin(orig_to_nl), std::end(orig_to_nl), -1);
+
+    num_lin_ = 0;
+    num_nl_ = 0;
+    num_active_b_lin_ = 0;
+    num_needed_v_lin_ = 0;
+    for (int node = 1; node <= num_nodes_; ++node) {
+        if (is_nl[node]) {
+            orig_to_nl[node] = num_nl_;
+            nl_nodes_[static_cast<size_t>(num_nl_++)] = node;
+        } else {
+            int lin_idx = num_lin_++;
+            lin_nodes_[static_cast<size_t>(lin_idx)] = node;
+            if (has_rhs[node]) {
+                active_b_lin_[static_cast<size_t>(num_active_b_lin_)] = lin_idx;
+                active_b_orig_[static_cast<size_t>(num_active_b_lin_)] = node - 1;
+                ++num_active_b_lin_;
+            }
+            if (need_v[node]) {
+                needed_v_lin_[static_cast<size_t>(num_needed_v_lin_)] = lin_idx;
+                needed_v_orig_[static_cast<size_t>(num_needed_v_lin_)] = node - 1;
+                ++num_needed_v_lin_;
+            }
+        }
+    }
+
+    for (auto& d : diodes_) {
+        d.ma = (d.na > 0) ? orig_to_nl[d.na] : -1;
+        d.mc = (d.nc > 0) ? orig_to_nl[d.nc] : -1;
+    }
+    for (auto& q : bjts_) {
+        q.mc = (q.nc > 0) ? orig_to_nl[q.nc] : -1;
+        q.mb = (q.nb > 0) ? orig_to_nl[q.nb] : -1;
+        q.me = (q.ne > 0) ? orig_to_nl[q.ne] : -1;
+    }
+    for (auto& op : opamps_) {
+        op.mp = (op.np > 0) ? orig_to_nl[op.np] : -1;
+        op.mm = (op.nm > 0) ? orig_to_nl[op.nm] : -1;
+        op.mo = (op.no > 0) ? orig_to_nl[op.no] : -1;
+    }
 }
 
 void MNASolver::setSampleRate(double sample_rate, int oversample_factor) {
@@ -164,6 +257,7 @@ void MNASolver::setSampleRate(double sample_rate, int oversample_factor) {
     dc_r_ = std::exp(-2.0 * kPi * 7.0 / sample_rate_);
     smooth_a_ = 1.0 - std::exp(-1.0 / (0.005 * sample_rate_));
     lin_pots_dirty_ = true;
+    has_dv_prev_ = false;
 
     if (oversample_ == 2) {
         up_lpf_.configure(0.22);
@@ -184,6 +278,7 @@ void MNASolver::setSampleRate(double sample_rate, int oversample_factor) {
     }
     if (num_nodes_ > 0 && status_ != CircuitStatus::ShortedRail && status_ != CircuitStatus::Error) {
         rebuildStaticLinear(false);
+        rebuildSchur(pots_smooth_);
     }
 }
 
@@ -233,8 +328,152 @@ void MNASolver::rebuildStaticLinear(bool dc_mode) {
     }
 }
 
+bool MNASolver::invertAndSolveBlock(int L, int M,
+                                    const double* G_LL,
+                                    const double* G_LM,
+                                    double* G_LL_inv,
+                                    double* W) const {
+    if (L <= 0) return true;
+    const int rhs_cols = L + M;
+    // Stack-allocated augmented matrix [G_LL | I_L | G_LM]
+    double mat[kMaxSolverNodes * kMaxSolverNodes];
+    double rhs[kMaxSolverNodes * kMaxSolverNodes]; // L * (L + M) <= 48 * 48
+
+    std::memcpy(mat, G_LL, static_cast<size_t>(L * L) * sizeof(double));
+    for (int i = 0; i < L; ++i) {
+        double* r = rhs + i * rhs_cols;
+        for (int j = 0; j < L; ++j) r[j] = (i == j) ? 1.0 : 0.0;
+        for (int j = 0; j < M; ++j) r[L + j] = G_LM[i * M + j];
+    }
+
+    // Gauss-Jordan elimination with partial pivoting
+    for (int k = 0; k < L; ++k) {
+        int piv = k;
+        double max_val = std::fabs(mat[k * L + k]);
+        for (int i = k + 1; i < L; ++i) {
+            double v = std::fabs(mat[i * L + k]);
+            if (v > max_val) {
+                max_val = v;
+                piv = i;
+            }
+        }
+        if (max_val < 1e-18 || !std::isfinite(max_val)) {
+            return false;
+        }
+        if (piv != k) {
+            for (int j = k; j < L; ++j) std::swap(mat[k * L + j], mat[piv * L + j]);
+            for (int j = 0; j < rhs_cols; ++j) std::swap(rhs[k * rhs_cols + j], rhs[piv * rhs_cols + j]);
+        }
+
+        const double inv_diag = 1.0 / mat[k * L + k];
+        double* mat_k = mat + k * L;
+        double* rhs_k = rhs + k * rhs_cols;
+        for (int j = k; j < L; ++j) mat_k[j] *= inv_diag;
+        for (int j = 0; j < rhs_cols; ++j) rhs_k[j] *= inv_diag;
+
+        for (int i = 0; i < L; ++i) {
+            if (i == k) continue;
+            double* mat_i = mat + i * L;
+            const double f = mat_i[k];
+            if (f == 0.0) continue;
+            double* rhs_i = rhs + i * rhs_cols;
+            for (int j = k + 1; j < L; ++j) mat_i[j] -= f * mat_k[j];
+            for (int j = 0; j < rhs_cols; ++j) rhs_i[j] -= f * rhs_k[j];
+        }
+    }
+
+    for (int i = 0; i < L; ++i) {
+        const double* r = rhs + i * rhs_cols;
+        for (int j = 0; j < L; ++j) G_LL_inv[i * L + j] = r[j];
+        for (int j = 0; j < M; ++j) W[i * M + j] = r[L + j];
+    }
+    return true;
+}
+
+bool MNASolver::rebuildSchur(const std::array<double, 4>& pots) {
+    const int n = num_nodes_;
+    const int L = num_lin_;
+    const int M = num_nl_;
+    if (n <= 0) return false;
+
+    // Build full linear + potentiometer conductance matrix G_lin_pots_
+    std::memcpy(G_lin_pots_.data(), G_static_.data(), static_cast<size_t>(n * n) * sizeof(double));
+    for (const auto& pot : pots_) {
+        double alpha = evalPotTaper(pots[static_cast<size_t>(pot.pot_index)], pot.taper);
+        double r_min = std::max(1.0, pot.r_total * 1e-4);
+        double r1w = std::max(r_min, alpha * pot.r_total);
+        double rw3 = std::max(r_min, (1.0 - alpha) * pot.r_total);
+        stampG(G_lin_pots_.data(), n, pot.n1, pot.nw, 1.0 / r1w);
+        stampG(G_lin_pots_.data(), n, pot.nw, pot.n3, 1.0 / rw3);
+    }
+
+    // Extract G_LL (L x L), G_LM (L x M), and G_MM (M x M)
+    double G_LL[kMaxSolverNodes * kMaxSolverNodes];
+    for (int i = 0; i < L; ++i) {
+        int ri = lin_nodes_[static_cast<size_t>(i)] - 1;
+        const double* row = G_lin_pots_.data() + ri * n;
+        for (int j = 0; j < L; ++j) {
+            int cj = lin_nodes_[static_cast<size_t>(j)] - 1;
+            G_LL[i * L + j] = row[cj];
+        }
+        for (int j = 0; j < M; ++j) {
+            int cj = nl_nodes_[static_cast<size_t>(j)] - 1;
+            G_LM_[static_cast<size_t>(i * M + j)] = row[cj];
+        }
+    }
+
+    if (L > 0) {
+        if (!invertAndSolveBlock(L, M, G_LL, G_LM_.data(), G_LL_inv_.data(), W_schur_.data())) {
+            schur_valid_ = false;
+            lu_valid_ = false;
+            return false;
+        }
+    }
+
+    // S_schur = G_MM - G_LM^T * W_schur  (M x M)
+    for (int i = 0; i < M; ++i) {
+        int ri = nl_nodes_[static_cast<size_t>(i)] - 1;
+        const double* row = G_lin_pots_.data() + ri * n;
+        for (int j = 0; j < M; ++j) {
+            int cj = nl_nodes_[static_cast<size_t>(j)] - 1;
+            double s = row[cj];
+            for (int k = 0; k < L; ++k) {
+                s -= G_LM_[static_cast<size_t>(k * M + i)] * W_schur_[static_cast<size_t>(k * M + j)];
+            }
+            S_schur_[static_cast<size_t>(i * M + j)] = s;
+        }
+    }
+
+    // Build compact sliced Schur matrices for branchless unit-stride hot-loop dot products.
+    // Because G_LL is symmetric, G_LM^T * G_LL^{-1} = W_schur^T, so b_red = b_M - W_act_T * b_act.
+    const int Kb = num_active_b_lin_;
+    const int Kv = num_needed_v_lin_;
+    for (int i = 0; i < M; ++i) {
+        for (int a = 0; a < Kb; ++a) {
+            int lin_j = active_b_lin_[static_cast<size_t>(a)];
+            W_act_T_[static_cast<size_t>(i * Kb + a)] = W_schur_[static_cast<size_t>(lin_j * M + i)];
+        }
+    }
+    for (int u = 0; u < Kv; ++u) {
+        int lin_k = needed_v_lin_[static_cast<size_t>(u)];
+        for (int a = 0; a < Kb; ++a) {
+            int lin_j = active_b_lin_[static_cast<size_t>(a)];
+            G_inv_sub_[static_cast<size_t>(u * Kb + a)] = G_LL_inv_[static_cast<size_t>(lin_k * L + lin_j)];
+        }
+        for (int m = 0; m < M; ++m) {
+            W_need_[static_cast<size_t>(u * M + m)] = W_schur_[static_cast<size_t>(lin_k * M + m)];
+        }
+    }
+
+    pots_cached_ = pots;
+    lin_pots_dirty_ = false;
+    schur_valid_ = true;
+    lu_valid_ = false;
+    return true;
+}
+
 bool MNASolver::solveLinearSystem(int n, double* A, double* b, double* x) const {
-    // Gaussian elimination with partial pivoting on compact N x N matrix
+    // Gaussian elimination with partial pivoting on compact n x n matrix
     for (int k = 0; k < n; ++k) {
         int piv = k;
         double max_val = std::fabs(A[k * n + k]);
@@ -257,8 +496,7 @@ bool MNASolver::solveLinearSystem(int n, double* A, double* b, double* x) const 
             std::swap(b[k], b[piv]);
         }
 
-        const double diag = A[k * n + k];
-        const double inv_diag = 1.0 / diag;
+        const double inv_diag = 1.0 / A[k * n + k];
         const double* row_k = A + k * n;
         const double bk = b[k];
 
@@ -286,6 +524,200 @@ bool MNASolver::solveLinearSystem(int n, double* A, double* b, double* x) const 
     return true;
 }
 
+bool MNASolver::luFactor(int n, double* __restrict__ LU, int* __restrict__ perm) const {
+    // In-place Doolittle LU factorization (P * A = L * U) storing reciprocal U diagonals
+    // and flat permutation array perm[] so luSolve() requires zero swaps or divisions.
+    for (int i = 0; i < n; ++i) perm[i] = i;
+
+    for (int k = 0; k < n; ++k) {
+        int p = k;
+        double max_val = std::fabs(LU[k * n + k]);
+        for (int i = k + 1; i < n; ++i) {
+            double v = std::fabs(LU[i * n + k]);
+            if (v > max_val) {
+                max_val = v;
+                p = i;
+            }
+        }
+        if (max_val < 1e-18 || !std::isfinite(max_val)) {
+            return false;
+        }
+        if (p != k) {
+            std::swap(perm[k], perm[p]);
+            double* row_k = LU + k * n;
+            double* row_p = LU + p * n;
+            for (int j = 0; j < n; ++j) {
+                std::swap(row_k[j], row_p[j]);
+            }
+        }
+
+        double* row_k = LU + k * n;
+        const double inv_diag = 1.0 / row_k[k];
+        row_k[k] = inv_diag;
+
+        for (int i = k + 1; i < n; ++i) {
+            double* row_i = LU + i * n;
+            const double factor = row_i[k] * inv_diag;
+            row_i[k] = factor;
+            if (factor == 0.0) continue;
+            for (int j = k + 1; j < n; ++j) {
+                row_i[j] -= factor * row_k[j];
+            }
+        }
+    }
+    return true;
+}
+
+void MNASolver::luSolve(int n, const double* __restrict__ LU, const int* __restrict__ perm,
+                        const double* __restrict__ b, double* __restrict__ x) const {
+    for (int i = 0; i < n; ++i) x[i] = b[perm[i]];
+    // Forward substitution: L * y = P * b (unit lower diagonal)
+    for (int i = 1; i < n; ++i) {
+        const double* __restrict__ row_i = LU + i * n;
+        double sum = x[i];
+        for (int j = 0; j < i; ++j) {
+            sum -= row_i[j] * x[j];
+        }
+        x[i] = sum;
+    }
+    // Back substitution: U * x = y (reciprocal diagonal stored in LU[i*n + i])
+    for (int i = n - 1; i >= 0; --i) {
+        const double* __restrict__ row_i = LU + i * n;
+        double sum = x[i];
+        for (int j = i + 1; j < n; ++j) {
+            sum -= row_i[j] * x[j];
+        }
+        x[i] = sum * row_i[i];
+    }
+}
+
+void MNASolver::luSolveNeg(int n, const double* __restrict__ LU, const int* __restrict__ perm,
+                           const double* __restrict__ b, double* __restrict__ x) const {
+    for (int i = 0; i < n; ++i) x[i] = -b[perm[i]];
+    for (int i = 1; i < n; ++i) {
+        const double* __restrict__ row_i = LU + i * n;
+        double sum = x[i];
+        for (int j = 0; j < i; ++j) {
+            sum -= row_i[j] * x[j];
+        }
+        x[i] = sum;
+    }
+    for (int i = n - 1; i >= 0; --i) {
+        const double* __restrict__ row_i = LU + i * n;
+        double sum = x[i];
+        for (int j = i + 1; j < n; ++j) {
+            sum -= row_i[j] * x[j];
+        }
+        x[i] = sum * row_i[i];
+    }
+}
+
+void MNASolver::evalNLResidual(const double* __restrict__ v_nl,
+                               const double* __restrict__ b_red,
+                               double vcc_volts,
+                               double* __restrict__ r_out) const {
+    const int M = num_nl_;
+    const double* __restrict__ S = S_schur_.data();
+    // Linear Schur part: r = S_schur * v_nl - b_red
+    for (int i = 0; i < M; ++i) {
+        const double* __restrict__ s_row = S + i * M;
+        double sum = -b_red[i];
+        for (int j = 0; j < M; ++j) {
+            sum += s_row[j] * v_nl[j];
+        }
+        r_out[i] = sum;
+    }
+
+    // Add nonlinear diode currents leaving each node
+    for (const auto& d : diodes_) {
+        const double va = (d.ma >= 0) ? v_nl[d.ma] : 0.0;
+        const double vc = (d.mc >= 0) ? v_nl[d.mc] : 0.0;
+        const double vd = va - vc;
+        const double id = evalShockleyI(vd, d.p.Is, d.inv_nvt) + kGmin * vd;
+        if (d.ma >= 0) r_out[d.ma] += id;
+        if (d.mc >= 0) r_out[d.mc] -= id;
+    }
+
+    // Add nonlinear BJT currents leaving each terminal
+    for (const auto& q : bjts_) {
+        const double p = q.p_sign;
+        const double vc = (q.mc >= 0) ? v_nl[q.mc] : 0.0;
+        const double vb = (q.mb >= 0) ? v_nl[q.mb] : 0.0;
+        const double ve = (q.me >= 0) ? v_nl[q.me] : 0.0;
+
+        const double vbe = p * (vb - ve);
+        const double vbc = p * (vb - vc);
+        const double If = evalShockleyI(vbe, q.p.Is, q.inv_nvtf);
+        const double Ir = evalShockleyI(vbc, q.p.Is, q.inv_nvtr);
+
+        const double Ic = p * (If - Ir - Ir * q.inv_br) + kGmin * (vc - vb) + q.ileak;
+        const double Ie = p * (-If - If * q.inv_bf + Ir) + kGmin * (ve - vb);
+        const double Ib = p * (If * q.inv_bf + Ir * q.inv_br) + kGmin * (2.0 * vb - vc - ve) - q.ileak;
+
+        if (q.mc >= 0) r_out[q.mc] += Ic;
+        if (q.me >= 0) r_out[q.me] += Ie;
+        if (q.mb >= 0) r_out[q.mb] += Ib;
+    }
+
+    // Add nonlinear Op-Amp output stage current: I_out = go * (vo - vtarget(vp - vm))
+    for (const auto& op : opamps_) {
+        const double vp = (op.mp >= 0) ? v_nl[op.mp] : 0.0;
+        const double vm = (op.mm >= 0) ? v_nl[op.mm] : 0.0;
+        const double vo = v_nl[op.mo];
+        const double vdiff = vp - vm;
+
+        const double vh = std::min(op.p.Vheadroom, vcc_volts * 0.20);
+        const double vmin = vh;
+        const double vmax = std::max(vmin + 0.5, vcc_volts - vh);
+        const double vmid = 0.5 * (vmin + vmax);
+        const double vswing = 0.5 * (vmax - vmin);
+        const double x = (op.p.Aol * vdiff) / vswing;
+        const double th = fastTanh(x);
+        const double vtarget = vmid + vswing * th;
+
+        r_out[op.mo] += op.go * (vo - vtarget);
+    }
+}
+
+bool MNASolver::junctionDriftOk(const double* __restrict__ v_nl, double vcc_volts) const {
+    // Only conducting junctions (above 0.15V) or unsaturated op-amps alter the Jacobian.
+    // Reverse-biased BJT collector swings leave gr == 0 and do not invalidate LU_cache_.
+    for (const auto& d : diodes_) {
+        const double va = (d.ma >= 0) ? v_nl[d.ma] : 0.0;
+        const double vc = (d.mc >= 0) ? v_nl[d.mc] : 0.0;
+        const double vd = va - vc;
+        if ((vd > 0.15 || d.vd_lu > 0.15) && std::fabs(vd - d.vd_lu) > 0.030) {
+            return false;
+        }
+    }
+    for (const auto& q : bjts_) {
+        const double p = q.p_sign;
+        const double vc = (q.mc >= 0) ? v_nl[q.mc] : 0.0;
+        const double vb = (q.mb >= 0) ? v_nl[q.mb] : 0.0;
+        const double ve = (q.me >= 0) ? v_nl[q.me] : 0.0;
+        const double vbe = p * (vb - ve);
+        const double vbc = p * (vb - vc);
+        if ((vbe > 0.15 || q.vbe_lu > 0.15) && std::fabs(vbe - q.vbe_lu) > 0.030) {
+            return false;
+        }
+        if ((vbc > 0.15 || q.vbc_lu > 0.15) && std::fabs(vbc - q.vbc_lu) > 0.030) {
+            return false;
+        }
+    }
+    for (const auto& op : opamps_) {
+        const double vp = (op.mp >= 0) ? v_nl[op.mp] : 0.0;
+        const double vm = (op.mm >= 0) ? v_nl[op.mm] : 0.0;
+        const double vdiff = vp - vm;
+        const double vh = std::min(op.p.Vheadroom, vcc_volts * 0.20);
+        const double vswing = 0.5 * (std::max(vh + 0.5, vcc_volts - vh) - vh);
+        const double x = (op.p.Aol * vdiff) / vswing;
+        const double x_lu = (op.p.Aol * op.vdiff_lu) / vswing;
+        if ((x > 6.0 && x_lu > 6.0) || (x < -6.0 && x_lu < -6.0)) continue;
+        if (std::fabs(x - x_lu) > 0.35) return false;
+    }
+    return true;
+}
+
 bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
     const int n = num_nodes_;
     if (n <= 0 || status_ == CircuitStatus::ShortedRail || status_ == CircuitStatus::Error) {
@@ -293,6 +725,8 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
     }
 
     rebuildStaticLinear(true);
+    lu_valid_ = false;
+    has_dv_prev_ = false;
     v_sol_.fill(0.0);
     for (auto& d : diodes_) d.vd_prev = 0.0;
     for (auto& q : bjts_) { q.vbe_prev = 0.0; q.vbc_prev = 0.0; }
@@ -333,7 +767,7 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
                 d.vd_prev = vd;
 
                 double id = 0.0, gd = 0.0;
-                evalShockley(vd, d.p.Is, d.p.n, id, gd);
+                evalShockley(vd, d.p.Is, d.inv_nvt, id, gd);
                 gd += kGmin;
                 id += kGmin * vd;
                 double ieq = id - gd * vd;
@@ -345,7 +779,7 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
 
             // Stamp BJTs (Ebers-Moll NPN & PNP)
             for (auto& q : bjts_) {
-                const double p = q.p.is_pnp ? -1.0 : 1.0;
+                const double p = q.p_sign;
                 double vc = (q.nc > 0) ? v_sol_[static_cast<size_t>(q.nc - 1)] : 0.0;
                 double vb = (q.nb > 0) ? v_sol_[static_cast<size_t>(q.nb - 1)] : 0.0;
                 double ve = (q.ne > 0) ? v_sol_[static_cast<size_t>(q.ne - 1)] : 0.0;
@@ -360,21 +794,17 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
                 q.vbc_prev = vbc;
 
                 double If = 0.0, gf = 0.0, Ir = 0.0, gr = 0.0;
-                evalShockley(vbe, q.p.Is, q.p.nf, If, gf);
-                evalShockley(vbc, q.p.Is, q.p.nr, Ir, gr);
+                evalShockley(vbe, q.p.Is, q.inv_nvtf, If, gf);
+                evalShockley(vbc, q.p.Is, q.inv_nvtr, Ir, gr);
 
-                const double inv_bf = 1.0 / q.p.Bf;
-                const double inv_br = 1.0 / q.p.Br;
+                const double inv_bf = q.inv_bf;
+                const double inv_br = q.inv_br;
+                const double ileak = q.ileak;
 
-                // Collector-base leakage for Ge transistors (flows C->B for NPN, B->C for PNP)
-                const double ileak = p * q.p.Icbo;
-
-                // Terminal currents entering device (with gmin across B-E and B-C)
                 double Ic = p * (If - Ir - Ir * inv_br) + kGmin * (vc - vb) + ileak;
                 double Ie = p * (-If - If * inv_bf + Ir) + kGmin * (ve - vb);
                 double Ib = p * (If * inv_bf + Ir * inv_br) + kGmin * (2.0 * vb - vc - ve) - ileak;
 
-                // Jacobian entries J_ij = dI_i / dV_j (independent of sign p since p^2 = 1)
                 double Jcc = gr * (1.0 + inv_br) + kGmin;
                 double Jcb = gf - gr * (1.0 + inv_br) - kGmin;
                 double Jce = -gf;
@@ -394,8 +824,6 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
                 addA(q.ne, q.nc, Jec); addA(q.ne, q.nb, Jeb); addA(q.ne, q.ne, Jee);
                 addA(q.nb, q.nc, Jbc); addA(q.nb, q.nb, Jbb); addA(q.nb, q.ne, Jbe);
 
-                // RHS = J * V_eff - I(V_eff) using the pnjlim-adjusted junction voltages
-                // Note: since J has zero row sum, J * V only depends on (vb - ve) = p*vbe and (vb - vc) = p*vbc!
                 double v_b_minus_e = p * vbe;
                 double v_b_minus_c = p * vbc;
                 double Jv_c = -Jcc * v_b_minus_c - Jce * v_b_minus_e;
@@ -425,12 +853,12 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
                 double vmid = 0.5 * (vmin + vmax);
                 double vswing = 0.5 * (vmax - vmin);
                 double x = (op.p.Aol * vdiff) / vswing;
-                double th = std::tanh(x);
+                double th = fastTanh(x);
                 double sech2 = std::max(1.0 - th * th, 1e-5);
                 double vtarget = vmid + vswing * th;
                 double a_eff = op.p.Aol * sech2;
 
-                double go = 1.0 / op.p.Rout;
+                double go = op.go;
                 int o = op.no;
                 A_work_[static_cast<size_t>((o - 1) * n + (o - 1))] += go;
                 if (op.np > 0) A_work_[static_cast<size_t>((o - 1) * n + (op.np - 1))] -= go * a_eff;
@@ -476,225 +904,372 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
 
 double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::array<double, 4>& pots) {
     const int n = num_nodes_;
+    const int M = num_nl_;
+    const int Kb = num_active_b_lin_;
+    const int Kv = num_needed_v_lin_;
     if (n <= 0 || status_ == CircuitStatus::ShortedRail || status_ == CircuitStatus::Error) {
         return 0.0;
     }
 
-    // Build base RHS for this time step (sources + reactive element histories)
-    double b_base[kMaxSolverNodes];
-    std::memset(b_base, 0, static_cast<size_t>(n) * sizeof(double));
-
-    if (vcc_node_ > 0) {
-        b_base[vcc_node_ - 1] += vcc_volts / kRvcc;
-    }
-    if (in_node_ > 0) {
-        b_base[in_node_ - 1] += vin_volts / kRinSrc;
-    }
-
-    // Capacitor trapezoidal history current: I_hist = G_eq * v_prev + i_prev
-    for (const auto& c : caps_) {
-        double i_hist = c.g_eq * c.v_prev + c.i_prev;
-        if (c.n1 > 0) b_base[c.n1 - 1] += i_hist;
-        if (c.n2 > 0) b_base[c.n2 - 1] -= i_hist;
-    }
-
-    // Inductor trapezoidal history current: I_eq = i_prev + G_eq * v_prev
-    for (const auto& l : inds_) {
-        double i_eq = l.i_prev + l.g_eq * l.v_prev;
-        if (l.n1 > 0) b_base[l.n1 - 1] -= i_eq;
-        if (l.n2 > 0) b_base[l.n2 - 1] += i_eq;
-    }
-
-    // Use cached static + potentiometer conductance matrix (only rebuild when pots move)
-    bool pots_changed = lin_pots_dirty_;
-    if (!pots_changed) {
+    // Rebuild Schur complement ONLY when potentiometers move beyond 5e-4 (0.05%)
+    bool pots_changed = lin_pots_dirty_ || !schur_valid_;
+    if (!pots_changed && !pots_.empty()) {
         for (size_t i = 0; i < 4; ++i) {
-            if (std::fabs(pots[i] - pots_cached_[i]) > 1e-6) {
+            if (std::fabs(pots[i] - pots_cached_[i]) > 5e-4) {
                 pots_changed = true;
                 break;
             }
         }
     }
     if (pots_changed) {
-        std::memcpy(G_lin_pots_.data(), G_static_.data(), static_cast<size_t>(n * n) * sizeof(double));
-        for (const auto& pot : pots_) {
-            double alpha = evalPotTaper(pots[static_cast<size_t>(pot.pot_index)], pot.taper);
-            double r_min = std::max(1.0, pot.r_total * 1e-4);
-            double r1w = std::max(r_min, alpha * pot.r_total);
-            double rw3 = std::max(r_min, (1.0 - alpha) * pot.r_total);
-            stampG(G_lin_pots_.data(), n, pot.n1, pot.nw, 1.0 / r1w);
-            stampG(G_lin_pots_.data(), n, pot.nw, pot.n3, 1.0 / rw3);
-        }
-        pots_cached_ = pots;
-        lin_pots_dirty_ = false;
-    }
-
-    // Fast path for purely linear circuits (RC filters, passive tone stacks, wire bypass)
-    if (isLinearOnly()) {
-        std::memcpy(A_work_.data(), G_lin_pots_.data(), static_cast<size_t>(n * n) * sizeof(double));
-        std::memcpy(b_work_.data(), b_base, static_cast<size_t>(n) * sizeof(double));
-        if (!solveLinearSystem(n, A_work_.data(), b_work_.data(), v_next_.data())) {
+        if (!rebuildSchur(pots)) {
             return 0.0;
         }
-        std::memcpy(v_sol_.data(), v_next_.data(), static_cast<size_t>(n) * sizeof(double));
+    }
+
+    // Build full length-N RHS vector for this time step (sources + reactive histories)
+    double b_full[kMaxSolverNodes];
+    std::memset(b_full, 0, static_cast<size_t>(n) * sizeof(double));
+
+    if (vcc_node_ > 0) {
+        b_full[vcc_node_ - 1] += vcc_volts * (1.0 / kRvcc);
+    }
+    if (in_node_ > 0) {
+        b_full[in_node_ - 1] += vin_volts * (1.0 / kRinSrc);
+    }
+
+    // Capacitor trapezoidal history current: I_hist = G_eq * v_prev + i_prev
+    for (const auto& c : caps_) {
+        double i_hist = c.g_eq * c.v_prev + c.i_prev;
+        if (c.n1 > 0) b_full[c.n1 - 1] += i_hist;
+        if (c.n2 > 0) b_full[c.n2 - 1] -= i_hist;
+    }
+
+    // Inductor trapezoidal history current: I_eq = i_prev + G_eq * v_prev
+    for (const auto& l : inds_) {
+        double i_eq = l.i_prev + l.g_eq * l.v_prev;
+        if (l.n1 > 0) b_full[l.n1 - 1] -= i_eq;
+        if (l.n2 > 0) b_full[l.n2 - 1] += i_eq;
+    }
+
+    // Gather compact active linear RHS vector b_act[0..Kb-1]
+    double b_act[kMaxSolverNodes];
+    for (int a = 0; a < Kb; ++a) {
+        b_act[a] = b_full[active_b_orig_[static_cast<size_t>(a)]];
+    }
+
+    // Ultra-fast path for purely linear circuits (M == 0): compact matrix-vector product, zero LU!
+    if (M == 0) {
+        for (int u = 0; u < Kv; ++u) {
+            const double* g_row = G_inv_sub_.data() + u * Kb;
+            double vk = 0.0;
+            for (int a = 0; a < Kb; ++a) {
+                vk += g_row[a] * b_act[a];
+            }
+            v_sol_[static_cast<size_t>(needed_v_orig_[static_cast<size_t>(u)])] = vk;
+        }
         last_iters_ = 1;
     } else {
-        // Initialize junction prev voltages from warm-start v_sol_
-        for (auto& d : diodes_) {
-            double va = (d.na > 0) ? v_sol_[static_cast<size_t>(d.na - 1)] : 0.0;
-            double vc = (d.nc > 0) ? v_sol_[static_cast<size_t>(d.nc - 1)] : 0.0;
-            d.vd_prev = va - vc;
-        }
-        for (auto& q : bjts_) {
-            const double p = q.p.is_pnp ? -1.0 : 1.0;
-            double vc = (q.nc > 0) ? v_sol_[static_cast<size_t>(q.nc - 1)] : 0.0;
-            double vb = (q.nb > 0) ? v_sol_[static_cast<size_t>(q.nb - 1)] : 0.0;
-            double ve = (q.ne > 0) ? v_sol_[static_cast<size_t>(q.ne - 1)] : 0.0;
-            q.vbe_prev = p * (vb - ve);
-            q.vbc_prev = p * (vb - vc);
-        }
-        for (auto& op : opamps_) {
-            double vp = (op.np > 0) ? v_sol_[static_cast<size_t>(op.np - 1)] : 0.0;
-            double vm = (op.nm > 0) ? v_sol_[static_cast<size_t>(op.nm - 1)] : 0.0;
-            op.vdiff_prev = vp - vm;
+        // Compute reduced Schur RHS ONCE outside Newton-Raphson:
+        //   b_red = b_M - W_act_T * b_act  (exact because G_LL is symmetric)
+        double b_red[kMaxSolverNodes];
+        for (int i = 0; i < M; ++i) {
+            const double* wt_row = W_act_T_.data() + i * Kb;
+            double sum = b_full[nl_nodes_[static_cast<size_t>(i)] - 1];
+            for (int a = 0; a < Kb; ++a) {
+                sum -= wt_row[a] * b_act[a];
+            }
+            b_red[i] = sum;
         }
 
-        constexpr int kMaxNR = 16;
+        // Warm-start reduced nonlinear vector v_nl[0..M-1] via 1st-order linear extrapolation
+        double v_nl[kMaxSolverNodes];
+        double v_nl_start[kMaxSolverNodes];
+        if (has_dv_prev_) {
+            for (int i = 0; i < M; ++i) {
+                double v0 = v_sol_[static_cast<size_t>(nl_nodes_[static_cast<size_t>(i)] - 1)];
+                double d = dv_nl_prev_[static_cast<size_t>(i)];
+                if (d > 0.15) d = 0.15;
+                else if (d < -0.15) d = -0.15;
+                v_nl_start[i] = v0;
+                v_nl[i] = v0 + d;
+            }
+        } else {
+            for (int i = 0; i < M; ++i) {
+                double v0 = v_sol_[static_cast<size_t>(nl_nodes_[static_cast<size_t>(i)] - 1)];
+                v_nl_start[i] = v0;
+                v_nl[i] = v0;
+            }
+        }
+
+        bool converged = false;
         int iter = 0;
-        for (; iter < kMaxNR; ++iter) {
-            std::memcpy(A_work_.data(), G_lin_pots_.data(), static_cast<size_t>(n * n) * sizeof(double));
-            std::memcpy(b_work_.data(), b_base, static_cast<size_t>(n) * sizeof(double));
 
-            // Stamp nonlinear diodes
-            for (auto& d : diodes_) {
-                double va = (d.na > 0) ? v_sol_[static_cast<size_t>(d.na - 1)] : 0.0;
-                double vc = (d.nc > 0) ? v_sol_[static_cast<size_t>(d.nc - 1)] : 0.0;
-                double vd = va - vc;
-                if (iter > 0) {
-                    vd = pnjlim(vd, d.vd_prev, d.p.n * kVt, d.vcrit);
+        // Phase 1: Try Cached-LU Chord-Newton (O(M^2) solve, zero LU factorization!)
+        if (lu_valid_ && (opamps_.empty() || std::fabs(vcc_volts - vcc_lu_cached_) < 1e-3)) {
+            double r_vec[kMaxSolverNodes];
+            double dv[kMaxSolverNodes];
+            double prev_diff = 1e9;
+            constexpr int kMaxChord = 4;
+
+            for (int c = 0; c < kMaxChord; ++c) {
+                evalNLResidual(v_nl, b_red, vcc_volts, r_vec);
+                luSolveNeg(M, LU_cache_.data(), perm_cache_.data(), r_vec, dv);
+
+                double max_diff = 0.0;
+                for (int i = 0; i < M; ++i) {
+                    double ad = std::fabs(dv[i]);
+                    if (ad > max_diff) max_diff = ad;
                 }
-                d.vd_prev = vd;
 
-                double id = 0.0, gd = 0.0;
-                evalShockley(vd, d.p.Is, d.p.n, id, gd);
-                gd += kGmin;
-                id += kGmin * vd;
-                double ieq = id - gd * vd;
-
-                stampG(A_work_.data(), n, d.na, d.nc, gd);
-                if (d.na > 0) b_work_[static_cast<size_t>(d.na - 1)] -= ieq;
-                if (d.nc > 0) b_work_[static_cast<size_t>(d.nc - 1)] += ieq;
-            }
-
-            // Stamp nonlinear BJTs
-            for (auto& q : bjts_) {
-                const double p = q.p.is_pnp ? -1.0 : 1.0;
-                double vc = (q.nc > 0) ? v_sol_[static_cast<size_t>(q.nc - 1)] : 0.0;
-                double vb = (q.nb > 0) ? v_sol_[static_cast<size_t>(q.nb - 1)] : 0.0;
-                double ve = (q.ne > 0) ? v_sol_[static_cast<size_t>(q.ne - 1)] : 0.0;
-
-                double vbe = p * (vb - ve);
-                double vbc = p * (vb - vc);
-                if (iter > 0) {
-                    vbe = pnjlim(vbe, q.vbe_prev, q.p.nf * kVt, q.vcrit_f);
-                    vbc = pnjlim(vbc, q.vbc_prev, q.p.nr * kVt, q.vcrit_r);
+                if (!std::isfinite(max_diff) || max_diff > 0.08 ||
+                    (c > 0 && max_diff > 0.35 * prev_diff && max_diff > 1e-6)) {
+                    break;
                 }
-                q.vbe_prev = vbe;
-                q.vbc_prev = vbc;
 
-                double If = 0.0, gf = 0.0, Ir = 0.0, gr = 0.0;
-                evalShockley(vbe, q.p.Is, q.p.nf, If, gf);
-                evalShockley(vbc, q.p.Is, q.p.nr, Ir, gr);
-
-                const double inv_bf = 1.0 / q.p.Bf;
-                const double inv_br = 1.0 / q.p.Br;
-                const double ileak = p * q.p.Icbo;
-
-                double Ic = p * (If - Ir - Ir * inv_br) + kGmin * (vc - vb) + ileak;
-                double Ie = p * (-If - If * inv_bf + Ir) + kGmin * (ve - vb);
-                double Ib = p * (If * inv_bf + Ir * inv_br) + kGmin * (2.0 * vb - vc - ve) - ileak;
-
-                double Jcc = gr * (1.0 + inv_br) + kGmin;
-                double Jcb = gf - gr * (1.0 + inv_br) - kGmin;
-                double Jce = -gf;
-
-                double Jec = -gr;
-                double Jeb = -gf * (1.0 + inv_bf) + gr - kGmin;
-                double Jee = gf * (1.0 + inv_bf) + kGmin;
-
-                double Jbc = -gr * inv_br - kGmin;
-                double Jbb = gf * inv_bf + gr * inv_br + 2.0 * kGmin;
-                double Jbe = -gf * inv_bf - kGmin;
-
-                auto addA = [&](int r, int c, double val) {
-                    if (r > 0 && c > 0) A_work_[static_cast<size_t>((r - 1) * n + (c - 1))] += val;
-                };
-                addA(q.nc, q.nc, Jcc); addA(q.nc, q.nb, Jcb); addA(q.nc, q.ne, Jce);
-                addA(q.ne, q.nc, Jec); addA(q.ne, q.nb, Jeb); addA(q.ne, q.ne, Jee);
-                addA(q.nb, q.nc, Jbc); addA(q.nb, q.nb, Jbb); addA(q.nb, q.ne, Jbe);
-
-                double v_b_minus_e = p * vbe;
-                double v_b_minus_c = p * vbc;
-                double Jv_c = -Jcc * v_b_minus_c - Jce * v_b_minus_e;
-                double Jv_e = -Jec * v_b_minus_c - Jee * v_b_minus_e;
-                double Jv_b = -Jbc * v_b_minus_c - Jbe * v_b_minus_e;
-
-                if (q.nc > 0) b_work_[static_cast<size_t>(q.nc - 1)] += (Jv_c - Ic);
-                if (q.ne > 0) b_work_[static_cast<size_t>(q.ne - 1)] += (Jv_e - Ie);
-                if (q.nb > 0) b_work_[static_cast<size_t>(q.nb - 1)] += (Jv_b - Ib);
-            }
-
-            // Stamp nonlinear Op-Amps
-            for (auto& op : opamps_) {
-                double vp = (op.np > 0) ? v_sol_[static_cast<size_t>(op.np - 1)] : 0.0;
-                double vm = (op.nm > 0) ? v_sol_[static_cast<size_t>(op.nm - 1)] : 0.0;
-                double vdiff = vp - vm;
-                if (iter > 0) {
-                    double dv = vdiff - op.vdiff_prev;
-                    if (dv > 0.25) vdiff = op.vdiff_prev + 0.25;
-                    else if (dv < -0.25) vdiff = op.vdiff_prev - 0.25;
+                for (int i = 0; i < M; ++i) {
+                    double vn = v_nl[i] + dv[i];
+                    if (vn > 50.0) vn = 50.0;
+                    else if (vn < -50.0) vn = -50.0;
+                    v_nl[i] = vn;
                 }
-                op.vdiff_prev = vdiff;
-
-                double vh = std::min(op.p.Vheadroom, vcc_volts * 0.20);
-                double vmin = vh;
-                double vmax = std::max(vmin + 0.5, vcc_volts - vh);
-                double vmid = 0.5 * (vmin + vmax);
-                double vswing = 0.5 * (vmax - vmin);
-                double x = (op.p.Aol * vdiff) / vswing;
-                double th = std::tanh(x);
-                double sech2 = std::max(1.0 - th * th, 1e-5);
-                double vtarget = vmid + vswing * th;
-                double a_eff = op.p.Aol * sech2;
-
-                double go = 1.0 / op.p.Rout;
-                int o = op.no;
-                A_work_[static_cast<size_t>((o - 1) * n + (o - 1))] += go;
-                if (op.np > 0) A_work_[static_cast<size_t>((o - 1) * n + (op.np - 1))] -= go * a_eff;
-                if (op.nm > 0) A_work_[static_cast<size_t>((o - 1) * n + (op.nm - 1))] += go * a_eff;
-                b_work_[static_cast<size_t>(o - 1)] += go * (vtarget - a_eff * vdiff);
-            }
-
-            if (!solveLinearSystem(n, A_work_.data(), b_work_.data(), v_next_.data())) {
-                return 0.0;
-            }
-
-            double max_diff = 0.0;
-            for (int i = 0; i < n; ++i) {
-                double vn = v_next_[static_cast<size_t>(i)];
-                // Soft numerical clamp against runaway voltages in pathological circuits
-                if (vn > 50.0) vn = 50.0;
-                else if (vn < -50.0) vn = -50.0;
-                double diff = std::fabs(vn - v_sol_[static_cast<size_t>(i)]);
-                if (diff > max_diff) max_diff = diff;
-                v_sol_[static_cast<size_t>(i)] = vn;
-            }
-            if (max_diff < 1e-4) {
                 ++iter;
-                break;
+
+                if (max_diff < 1.5e-4) {
+                    // On c > 0, verified contraction (<= 0.35) bounds true voltage error < 0.8e-4 V.
+                    // On c == 0, accept immediately in 1 iteration if conducting junctions haven't
+                    // drifted significantly since LU factorization; else run 1 cheap contraction check.
+                    if (c > 0 || junctionDriftOk(v_nl, vcc_volts)) {
+                        converged = true;
+                        break;
+                    }
+                }
+                prev_diff = max_diff;
+            }
+        }
+
+        // Phase 2: Exact Full Newton-Raphson with pnjlim & fresh LU factorization
+        if (!converged) {
+            std::memcpy(v_nl, v_nl_start, static_cast<size_t>(M) * sizeof(double));
+            for (auto& d : diodes_) {
+                double va = (d.ma >= 0) ? v_nl[d.ma] : 0.0;
+                double vc = (d.mc >= 0) ? v_nl[d.mc] : 0.0;
+                d.vd_prev = va - vc;
+            }
+            for (auto& q : bjts_) {
+                double vc = (q.mc >= 0) ? v_nl[q.mc] : 0.0;
+                double vb = (q.mb >= 0) ? v_nl[q.mb] : 0.0;
+                double ve = (q.me >= 0) ? v_nl[q.me] : 0.0;
+                q.vbe_prev = q.p_sign * (vb - ve);
+                q.vbc_prev = q.p_sign * (vb - vc);
+            }
+            for (auto& op : opamps_) {
+                double vp = (op.mp >= 0) ? v_nl[op.mp] : 0.0;
+                double vm = (op.mm >= 0) ? v_nl[op.mm] : 0.0;
+                op.vdiff_prev = vp - vm;
+            }
+
+            constexpr int kMaxNR = 14;
+            for (int nr = 0; nr < kMaxNR; ++nr) {
+                std::memcpy(LU_cache_.data(), S_schur_.data(), static_cast<size_t>(M * M) * sizeof(double));
+                std::memcpy(b_work_.data(), b_red, static_cast<size_t>(M) * sizeof(double));
+
+                // Stamp nonlinear diodes directly into M x M
+                for (auto& d : diodes_) {
+                    double va = (d.ma >= 0) ? v_nl[d.ma] : 0.0;
+                    double vc = (d.mc >= 0) ? v_nl[d.mc] : 0.0;
+                    double vd = va - vc;
+                    if (nr > 0) {
+                        vd = pnjlim(vd, d.vd_prev, d.p.n * kVt, d.vcrit);
+                    }
+                    d.vd_prev = vd;
+                    d.vd_lu = vd;
+
+                    double id = 0.0, gd = 0.0;
+                    evalShockley(vd, d.p.Is, d.inv_nvt, id, gd);
+                    gd += kGmin;
+                    id += kGmin * vd;
+                    double ieq = id - gd * vd;
+
+                    stampG0(LU_cache_.data(), M, d.ma, d.mc, gd);
+                    if (d.ma >= 0) b_work_[static_cast<size_t>(d.ma)] -= ieq;
+                    if (d.mc >= 0) b_work_[static_cast<size_t>(d.mc)] += ieq;
+                }
+
+                // Stamp nonlinear BJTs directly into M x M
+                for (auto& q : bjts_) {
+                    const double p = q.p_sign;
+                    double vc = (q.mc >= 0) ? v_nl[q.mc] : 0.0;
+                    double vb = (q.mb >= 0) ? v_nl[q.mb] : 0.0;
+                    double ve = (q.me >= 0) ? v_nl[q.me] : 0.0;
+
+                    double vbe = p * (vb - ve);
+                    double vbc = p * (vb - vc);
+                    if (nr > 0) {
+                        vbe = pnjlim(vbe, q.vbe_prev, q.p.nf * kVt, q.vcrit_f);
+                        vbc = pnjlim(vbc, q.vbc_prev, q.p.nr * kVt, q.vcrit_r);
+                    }
+                    q.vbe_prev = vbe;
+                    q.vbc_prev = vbc;
+                    q.vbe_lu = vbe;
+                    q.vbc_lu = vbc;
+
+                    double If = 0.0, gf = 0.0, Ir = 0.0, gr = 0.0;
+                    evalShockley(vbe, q.p.Is, q.inv_nvtf, If, gf);
+                    evalShockley(vbc, q.p.Is, q.inv_nvtr, Ir, gr);
+
+                    const double inv_bf = q.inv_bf;
+                    const double inv_br = q.inv_br;
+                    const double ileak = q.ileak;
+
+                    double Ic = p * (If - Ir - Ir * inv_br) + kGmin * (vc - vb) + ileak;
+                    double Ie = p * (-If - If * inv_bf + Ir) + kGmin * (ve - vb);
+                    double Ib = p * (If * inv_bf + Ir * inv_br) + kGmin * (2.0 * vb - vc - ve) - ileak;
+
+                    double Jcc = gr * (1.0 + inv_br) + kGmin;
+                    double Jcb = gf - gr * (1.0 + inv_br) - kGmin;
+                    double Jce = -gf;
+
+                    double Jec = -gr;
+                    double Jeb = -gf * (1.0 + inv_bf) + gr - kGmin;
+                    double Jee = gf * (1.0 + inv_bf) + kGmin;
+
+                    double Jbc = -gr * inv_br - kGmin;
+                    double Jbb = gf * inv_bf + gr * inv_br + 2.0 * kGmin;
+                    double Jbe = -gf * inv_bf - kGmin;
+
+                    auto addA0 = [&](int r, int c, double val) {
+                        if (r >= 0 && c >= 0) LU_cache_[static_cast<size_t>(r * M + c)] += val;
+                    };
+                    addA0(q.mc, q.mc, Jcc); addA0(q.mc, q.mb, Jcb); addA0(q.mc, q.me, Jce);
+                    addA0(q.me, q.mc, Jec); addA0(q.me, q.mb, Jeb); addA0(q.me, q.me, Jee);
+                    addA0(q.mb, q.mc, Jbc); addA0(q.mb, q.mb, Jbb); addA0(q.mb, q.me, Jbe);
+
+                    double v_b_minus_e = p * vbe;
+                    double v_b_minus_c = p * vbc;
+                    double Jv_c = -Jcc * v_b_minus_c - Jce * v_b_minus_e;
+                    double Jv_e = -Jec * v_b_minus_c - Jee * v_b_minus_e;
+                    double Jv_b = -Jbc * v_b_minus_c - Jbe * v_b_minus_e;
+
+                    if (q.mc >= 0) b_work_[static_cast<size_t>(q.mc)] += (Jv_c - Ic);
+                    if (q.me >= 0) b_work_[static_cast<size_t>(q.me)] += (Jv_e - Ie);
+                    if (q.mb >= 0) b_work_[static_cast<size_t>(q.mb)] += (Jv_b - Ib);
+                }
+
+                // Stamp nonlinear Op-Amps directly into M x M
+                for (auto& op : opamps_) {
+                    double vp = (op.mp >= 0) ? v_nl[op.mp] : 0.0;
+                    double vm = (op.mm >= 0) ? v_nl[op.mm] : 0.0;
+                    double vdiff = vp - vm;
+                    if (nr > 0) {
+                        double dv = vdiff - op.vdiff_prev;
+                        if (dv > 0.25) vdiff = op.vdiff_prev + 0.25;
+                        else if (dv < -0.25) vdiff = op.vdiff_prev - 0.25;
+                    }
+                    op.vdiff_prev = vdiff;
+                    op.vdiff_lu = vdiff;
+
+                    double vh = std::min(op.p.Vheadroom, vcc_volts * 0.20);
+                    double vmin = vh;
+                    double vmax = std::max(vmin + 0.5, vcc_volts - vh);
+                    double vmid = 0.5 * (vmin + vmax);
+                    double vswing = 0.5 * (vmax - vmin);
+                    double x = (op.p.Aol * vdiff) / vswing;
+                    double th = fastTanh(x);
+                    double sech2 = std::max(1.0 - th * th, 1e-5);
+                    double vtarget = vmid + vswing * th;
+                    double a_eff = op.p.Aol * sech2;
+
+                    double go = op.go;
+                    int o = op.mo;
+                    LU_cache_[static_cast<size_t>(o * M + o)] += go;
+                    if (op.mp >= 0) LU_cache_[static_cast<size_t>(o * M + op.mp)] -= go * a_eff;
+                    if (op.mm >= 0) LU_cache_[static_cast<size_t>(o * M + op.mm)] += go * a_eff;
+                    b_work_[static_cast<size_t>(o)] += go * (vtarget - a_eff * vdiff);
+                }
+
+                if (!luFactor(M, LU_cache_.data(), perm_cache_.data())) {
+                    lu_valid_ = false;
+                    return 0.0;
+                }
+                luSolve(M, LU_cache_.data(), perm_cache_.data(), b_work_.data(), v_next_.data());
+
+                vcc_lu_cached_ = vcc_volts;
+                lu_valid_ = true;
+
+                double max_diff = 0.0;
+                bool finite_ok = true;
+                for (int i = 0; i < M; ++i) {
+                    double vn = v_next_[static_cast<size_t>(i)];
+                    if (!std::isfinite(vn)) { finite_ok = false; break; }
+                    if (vn > 50.0) vn = 50.0;
+                    else if (vn < -50.0) vn = -50.0;
+                    double diff = std::fabs(vn - v_nl[i]);
+                    if (diff > max_diff) max_diff = diff;
+                    v_nl[i] = vn;
+                }
+                if (!finite_ok) {
+                    lu_valid_ = false;
+                    return 0.0;
+                }
+                ++iter;
+                if (max_diff < 2e-4) {
+                    converged = true;
+                    break;
+                }
+
+                // Cheap O(M^2) polishing steps with the freshly factored LU before refactoring again
+                if (max_diff < 0.025) {
+                    double r_vec[kMaxSolverNodes];
+                    double dv[kMaxSolverNodes];
+                    double prev_p = max_diff;
+                    for (int p = 0; p < 2; ++p) {
+                        evalNLResidual(v_nl, b_red, vcc_volts, r_vec);
+                        luSolveNeg(M, LU_cache_.data(), perm_cache_.data(), r_vec, dv);
+
+                        double pdiff = 0.0;
+                        for (int i = 0; i < M; ++i) {
+                            double ad = std::fabs(dv[i]);
+                            if (ad > pdiff) pdiff = ad;
+                        }
+                        if (!std::isfinite(pdiff) || (pdiff > 0.35 * prev_p && pdiff > 1e-6)) break;
+
+                        for (int i = 0; i < M; ++i) {
+                            double vn = v_nl[i] + dv[i];
+                            if (vn > 50.0) vn = 50.0;
+                            else if (vn < -50.0) vn = -50.0;
+                            v_nl[i] = vn;
+                        }
+                        ++iter;
+                        if (pdiff < 1.5e-4) {
+                            converged = true;
+                            break;
+                        }
+                        prev_p = pdiff;
+                    }
+                    if (converged) break;
+                }
             }
         }
         last_iters_ = iter;
+
+        // Scatter converged nonlinear voltages back into full v_sol_ and record delta for extrapolation
+        for (int i = 0; i < M; ++i) {
+            dv_nl_prev_[static_cast<size_t>(i)] = v_nl[i] - v_nl_start[i];
+            v_sol_[static_cast<size_t>(nl_nodes_[static_cast<size_t>(i)] - 1)] = v_nl[i];
+        }
+        has_dv_prev_ = true;
+
+        // Exact back-recovery ONLY for linear nodes read by C, L, or OUT:
+        //   v_L[u] = G_inv_sub[u] * b_act - W_need[u] * v_nl
+        for (int u = 0; u < Kv; ++u) {
+            const double* __restrict__ g_row = G_inv_sub_.data() + u * Kb;
+            const double* __restrict__ w_row = W_need_.data() + u * M;
+            double vk = 0.0;
+            for (int a = 0; a < Kb; ++a) vk += g_row[a] * b_act[a];
+            for (int m = 0; m < M; ++m)  vk -= w_row[m] * v_nl[m];
+            v_sol_[static_cast<size_t>(needed_v_orig_[static_cast<size_t>(u)])] = vk;
+        }
     }
 
     // Update capacitor & inductor trapezoidal state
@@ -726,10 +1301,12 @@ double MNASolver::processSample(double vin_volts,
         return 0.0;
     }
 
-    // Smooth control changes (approx 5ms time constant)
-    vcc_smooth_ += smooth_a_ * (vcc_target - vcc_smooth_);
+    // Smooth control changes (approx 5ms time constant) with clean target snap
+    double dvcc = vcc_target - vcc_smooth_;
+    vcc_smooth_ = (std::fabs(dvcc) < 1e-4) ? vcc_target : (vcc_smooth_ + smooth_a_ * dvcc);
     for (size_t i = 0; i < 4; ++i) {
-        pots_smooth_[i] += smooth_a_ * (pots_target[i] - pots_smooth_[i]);
+        double dp = pots_target[i] - pots_smooth_[i];
+        pots_smooth_[i] = (std::fabs(dp) < 1e-4) ? pots_target[i] : (pots_smooth_[i] + smooth_a_ * dp);
     }
 
     double vout_raw = 0.0;

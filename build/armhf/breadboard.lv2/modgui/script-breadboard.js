@@ -906,6 +906,10 @@ function (event, funcs) {
                     st.components = parseDSL(PRESETS[idx].dsl);
                     const pSel = root.querySelector('[data-bb="preset"]');
                     if (pSel) pSel.value = String(idx);
+                } else if (sym === "oversample") {
+                    const osVal = Math.round(event.ports[sym]);
+                    const osSel = root.querySelector('[data-bb="oversample"]');
+                    if (osSel && (osVal === 1 || osVal === 2 || osVal === 4)) osSel.value = String(osVal);
                 } else {
                     updateKnobVisual(sym, event.ports[sym]);
                 }
@@ -918,6 +922,18 @@ function (event, funcs) {
             updateKnobVisual("vcc", 9.0);
             updateKnobVisual("input_level", 0.0);
             updateKnobVisual("output_level", 0.0);
+        }
+
+        // Bind oversampling selector
+        const osSel = root.querySelector('[data-bb="oversample"]');
+        if (osSel) {
+            osSel.addEventListener("mousedown", e => e.stopPropagation());
+            osSel.addEventListener("change", () => {
+                const v = parseInt(osSel.value, 10);
+                if ((v === 1 || v === 2 || v === 4) && funcs && typeof funcs.set_port_value === "function") {
+                    funcs.set_port_value("oversample", v);
+                }
+            });
         }
 
         // Bind preset dropdown
@@ -1047,6 +1063,10 @@ function (event, funcs) {
             const pSel = root.querySelector('[data-bb="preset"]');
             if (pSel) pSel.value = String(idx);
             updatePotLabelsFromCircuit();
+        } else if (sym === "oversample") {
+            const osVal = Math.round(val);
+            const osSel = root.querySelector('[data-bb="oversample"]');
+            if (osSel && (osVal === 1 || osVal === 2 || osVal === 4)) osSel.value = String(osVal);
         } else if (sym) {
             updateKnobVisual(sym, val);
         }

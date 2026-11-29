@@ -1,5 +1,5 @@
 CXX      ?= g++
-CXXFLAGS ?= -std=c++17 -O3 -Wall -Wextra -fPIC -fvisibility=hidden
+CXXFLAGS ?= -std=c++17 -O3 -fno-math-errno -fno-trapping-math -Wall -Wextra -fPIC -fvisibility=hidden
 LDFLAGS  ?= -shared -Wl,--no-undefined -lm
 
 LV2_CFLAGS := $(shell pkg-config --cflags lv2)
@@ -56,7 +56,7 @@ aarch64:
 	$(MAKE) bundle \
 		BUNDLE=build/aarch64/breadboard.lv2 \
 		CXX=aarch64-linux-gnu-g++ \
-		CXXFLAGS="-std=c++17 -O3 -mcpu=cortex-a72 -fno-exceptions -fno-rtti -DBREADBOARD_COMPAT_GLIBCXX -Wall -Wextra -fPIC -fvisibility=hidden" \
+		CXXFLAGS="-std=c++17 -O3 -mcpu=cortex-a72 -fno-math-errno -fno-trapping-math -fno-exceptions -fno-rtti -DBREADBOARD_COMPAT_GLIBCXX -Wall -Wextra -fPIC -fvisibility=hidden" \
 		LDFLAGS="-shared -Wl,--wrap=_ZSt28__throw_bad_array_new_lengthv -Wl,--no-undefined -lm"
 
 # Cross-compile ready-to-deploy 32-bit Raspberry Pi (Patchbox OS / Bullseye armhf) MODEP bundle
@@ -64,14 +64,14 @@ armhf:
 	$(MAKE) bundle \
 		BUNDLE=build/armhf/breadboard.lv2 \
 		CXX=arm-linux-gnueabihf-g++ \
-		CXXFLAGS="-std=c++17 -O3 -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -Wno-psabi -fno-exceptions -fno-rtti -DBREADBOARD_COMPAT_GLIBCXX -Wall -Wextra -fPIC -fvisibility=hidden" \
+		CXXFLAGS="-std=c++17 -O3 -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -Wno-psabi -fno-math-errno -fno-trapping-math -fno-exceptions -fno-rtti -DBREADBOARD_COMPAT_GLIBCXX -Wall -Wextra -fPIC -fvisibility=hidden" \
 		LDFLAGS="-shared -Wl,--wrap=_ZSt28__throw_bad_array_new_lengthv -Wl,--no-undefined -lm"
 
 test: test-circuit test-lv2
 
 test-circuit:
 	mkdir -p build/tests
-	$(CXX) -std=c++17 -O3 -Wall -Wextra -Isrc \
+	$(CXX) -std=c++17 -O3 -fno-math-errno -fno-trapping-math -Wall -Wextra -Isrc \
 		src/circuit/netlist.cpp src/circuit/mna_solver.cpp tests/test_circuit.cpp \
 		-o build/tests/test_circuit -lm
 	./build/tests/test_circuit

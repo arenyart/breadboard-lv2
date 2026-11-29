@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <string>
 
 namespace breadboard {
@@ -139,27 +140,80 @@ inline double pnjlim(double vnew, double vold, double nvt, double vcrit) {
     return vnew;
 }
 
+// Fast inline IEEE-754 double-precision exp(x) for x in [-700, 700]
+// Relative error < 6e-9 across the entire Shockley diode domain with zero libm calls.
+inline double fastExp(double x) {
+    if (x < -700.0) return 0.0;
+    if (x > 700.0) x = 700.0;
+    constexpr double kInvLn2 = 1.44269504088896340736;
+    constexpr double kLn2Hi  = 0.69314718036912381649;
+    constexpr double kLn2Lo  = 1.90821492927058770002e-10;
+
+    // Positive-bias truncation avoids libm floor() on armhf while rounding to nearest int
+    const int ki = static_cast<int>(x * kInvLn2 + 1024.5) - 1024;
+    const double kd = static_cast<double>(ki);
+    const double r = (x - kd * kLn2Hi) - kd * kLn2Lo;
+
+    // Degree-7 Taylor polynomial via Estrin's scheme (|r| <= ln(2)/2 => rel err < 5.3e-9)
+    const double r2 = r * r;
+    const double r4 = r2 * r2;
+    const double c01 = 1.0 + r;
+    const double c23 = 0.5 + r * (1.0 / 6.0);
+    const double c45 = (1.0 / 24.0) + r * (1.0 / 120.0);
+    const double c67 = (1.0 / 720.0) + r * (1.0 / 5040.0);
+    const double p = (c01 + r2 * c23) + r4 * (c45 + r2 * c67);
+
+    const uint64_t bits = static_cast<uint64_t>(ki + 1023) << 52;
+    double scale = 0.0;
+    std::memcpy(&scale, &bits, sizeof(scale));
+    return scale * p;
+}
+
+// Fast inline tanh(x) using fastExp (accurate to < 1e-8 across all x, zero libm calls)
+inline double fastTanh(double x) {
+    const double ax = std::fabs(x);
+    if (ax >= 18.0) return (x < 0.0) ? -1.0 : 1.0;
+    const double e2 = fastExp(-2.0 * ax);
+    const double t = (1.0 - e2) / (1.0 + e2);
+    return (x < 0.0) ? -t : t;
+}
+
 // Safe exponential diode evaluation with linear continuation above exp(kMaxExpArg)
-// and exact fast-path for deeply reverse-biased junctions (exp(-30) < 1e-13).
-inline void evalShockley(double vd, double Is, double n, double& id, double& gd) {
+// and exact fast-path for deeply reverse-biased junctions (exp(-22) < 3e-10).
+inline void evalShockley(double vd, double Is, double inv_nvt, double& id, double& gd) {
     constexpr double kMaxExpArg = 42.0;
-    constexpr double kMinExpArg = -30.0;
-    const double nvt = n * kVt;
-    const double inv_nvt = 1.0 / nvt;
+    constexpr double kMinExpArg = -22.0;
     const double arg = vd * inv_nvt;
     if (arg <= kMinExpArg) {
         id = -Is;
         gd = 0.0;
     } else if (arg <= kMaxExpArg) {
-        const double ex = std::exp(arg);
+        const double ex = fastExp(arg);
         id = Is * (ex - 1.0);
         gd = (Is * inv_nvt) * ex;
     } else {
         static const double ex_max = std::exp(kMaxExpArg);
         const double gd_max = (Is * inv_nvt) * ex_max;
         const double id_max = Is * (ex_max - 1.0);
-        id = id_max + gd_max * (vd - kMaxExpArg * nvt);
+        id = id_max + gd_max * (vd - kMaxExpArg / inv_nvt);
         gd = gd_max;
+    }
+}
+
+// Current-only Shockley evaluation for fast residual checks in cached-LU Chord-Newton
+inline double evalShockleyI(double vd, double Is, double inv_nvt) {
+    constexpr double kMaxExpArg = 42.0;
+    constexpr double kMinExpArg = -22.0;
+    const double arg = vd * inv_nvt;
+    if (arg <= kMinExpArg) {
+        return -Is;
+    } else if (arg <= kMaxExpArg) {
+        return Is * (fastExp(arg) - 1.0);
+    } else {
+        static const double ex_max = std::exp(kMaxExpArg);
+        const double gd_max = (Is * inv_nvt) * ex_max;
+        const double id_max = Is * (ex_max - 1.0);
+        return id_max + gd_max * (vd - kMaxExpArg / inv_nvt);
     }
 }
 

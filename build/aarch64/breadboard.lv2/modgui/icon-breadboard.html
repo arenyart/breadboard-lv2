@@ -19,7 +19,7 @@
   <!-- Top Header / Drag Bar + Knobs -->
   <div class="bb-header" mod-role="drag-handle">
     <div class="bb-brand-block">
-      <div class="bb-brand">PROTOLAB</div>
+      <div class="bb-brand">ANDREW ENYART</div>
       <div class="bb-title">BREADBOARD <span class="bb-sub">ANALOG SPICE</span></div>
     </div>
 
@@ -125,6 +125,14 @@
     </div>
 
     <div class="bb-telemetry">
+      <div class="bb-os-wrap" title="Oversampling (1x = Lowest CPU for large circuits, 2x = Balanced, 4x = HQ)">
+        <span class="bb-meter-lbl">OS</span>
+        <select class="bb-select bb-os-select" data-bb="oversample">
+          <option value="1">1x</option>
+          <option value="2" selected>2x</option>
+          <option value="4">4x</option>
+        </select>
+      </div>
       <div class="bb-meter-wrap" title="Output Peak Level">
         <span class="bb-meter-lbl">OUT</span>
         <div class="bb-meter-track"><div class="bb-meter-fill" data-bb="meter"></div></div>

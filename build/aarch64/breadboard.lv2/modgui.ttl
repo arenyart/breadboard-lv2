@@ -9,8 +9,10 @@
         modgui:screenshot <modgui/screenshot-breadboard.png> ;
         modgui:thumbnail <modgui/thumbnail-breadboard.png> ;
         modgui:javascript <modgui/script-breadboard.js> ;
-        modgui:brand "ProtoLab" ;
+        modgui:brand "Andrew Enyart" ;
         modgui:label "Breadboard" ;
+        modgui:documentation <https://github.com/arenyart/breadboard-lv2> ;
+        modgui:discussionURL <https://github.com/arenyart/breadboard-lv2/issues> ;
         modgui:monitoredOutputs [
             lv2:symbol "out_peak" ;
         ] , [

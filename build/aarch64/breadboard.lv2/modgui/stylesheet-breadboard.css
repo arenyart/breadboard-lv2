@@ -376,6 +376,18 @@
   gap: 8px;
 }
 
+.bb-pedal{{{cns}}} .bb-os-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bb-pedal{{{cns}}} .bb-os-select {
+  padding: 1px 4px;
+  font-size: 9.5px;
+  height: 20px;
+}
+
 .bb-pedal{{{cns}}} .bb-meter-wrap {
   display: flex;
   align-items: center;
