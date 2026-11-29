@@ -106,6 +106,30 @@ If MODEP reports an error when adding the pedal, check the exact `mod-host` log 
 sudo journalctl -u modep-mod-host -n 40 --no-pager
 ```
 
+---
+
+## Building & Installing on Windows, macOS & Desktop Linux
+
+> **Note on GUI Hosts**: The interactive solderless breadboard UI is a **MOD GUI** (`modgui/`), rendered natively in **MOD Desktop** (macOS/Windows/Linux) and **MODEP**. Standard LV2 DAW hosts (Reaper, Ardour, Carla, etc.) load the full SPICE audio engine with standard plugin controls (all 19 presets, Pot 1–4, Supply Voltage, Oversampling, etc.).
+
+### Windows (64-bit `x86_64`)
+A pre-compiled, standalone Windows x64 bundle (`build/win64/breadboard.lv2/breadboard.dll` — depends only on `KERNEL32.dll` and `msvcrt.dll`) is included, or cross-compile from Linux with `make win64`:
+- Copy `build/win64/breadboard.lv2` to `C:\Program Files\Common Files\LV2\` (or `%APPDATA%\LV2\`).
+
+### macOS (Universal Apple Silicon `arm64` + Intel `x86_64`)
+Bundled LV2 headers (`third_party/lv2/`) mean **zero Homebrew dependencies** — only Apple Command Line Tools (`xcode-select --install`):
+```bash
+make macos
+cp -r build/macos/breadboard.lv2 ~/Library/Audio/Plug-Ins/LV2/
+```
+You can also download prebuilt **macOS Universal** (`.dylib`), **Windows x64** (`.dll`), **Linux x86_64** (`.so`), and **Raspberry Pi** bundles from the included GitHub Actions workflow (`.github/workflows/build.yml`).
+
+### Desktop Linux (`x86_64`)
+```bash
+make linux
+cp -r build/linux-x86_64/breadboard.lv2 ~/.lv2/
+```
+
 ### Running Tests
 
 ```bash
