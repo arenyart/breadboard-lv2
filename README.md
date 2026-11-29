@@ -1,5 +1,7 @@
 # Analog Breadboard LV2 (MODEP / MOD Audio Compatible)
 
+![Screenshot of the plugin in MODEP](Screenshot.png)
+
 By **Andrew Enyart** · [github.com/arenyart/breadboard-lv2](https://github.com/arenyart/breadboard-lv2)
 
 An interactive **solderless electronics breadboard** LV2 audio plugin with a real-time **SPICE / Modified Nodal Analysis (MNA)** analog circuit simulator and custom **MODEP (`mod-ui`)** interactive workbench GUI.
