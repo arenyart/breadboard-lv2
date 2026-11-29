@@ -76,6 +76,42 @@ function (event, funcs) {
             dsl: "W:W1:IN,A2:orange;R:R3:B2,B6:33k;C:C1:C2,C12:470p;C:C2:C6,C9:22n;C:C3:D6,D10:22n;W:W2:E10,F10:blue;W:W3:J9,GNB9:black;P:P2:G9,G10,G11:25k:2,B;W:W4:H10,H11:yellow;P:P1:B10,B11,B9:250k:1,A;P:P3:D11,D13,D12:250k:3,B;C:C4:C13,C18:100n;R:R1:A20,VP20:10k;R:R2:B20,GN20:10k;C:C0:C20,GN21:10u;R:R4:D18,D20:1M;O:U1:E18,E22,E24:TL072;R:R5:B22,B24:47k;R:R6:F22,F20:6.8k;W:W5:D22,F22:blue;C:C5:G20,GNB20:2.2u;C:C6:C24,C26:1u;W:W6:A27,GN27:black;P:P4:D27,D29,D26:100k:4,A;W:W7:C29,OUT:green"
         },
         {
+            name: "JFET Valve OD",
+            pots: ["DRIVE", "VOL", "TONE", "POT 4"],
+            defaults: [0.75, 0.65, 0.60, 0.50],
+            dsl: "W:W1:IN,A2:orange;C:C1:B2,B6:100n;R:R1:A6,GN6:1M;J:J1:E8,E6,E7:J201;R:R2:A8,VP8:12k;R:R3:A7,GN7:1k;C:C2:B7,GN8:22u;C:C3:C8,C11:100n;W:W2:A12,GN12:black;P:P1:B12,B13,B11:100k:1,A;R:R4:D13,D15:10k;R:R5:A15,GN15:1M;J:J2:E17,E15,E16:2N5457;R:R6:A17,VP17:5.6k;R:R7:A16,GN16:1k;C:C4:B16,GN17:10u;C:C5:C17,C21:100n;R:R8:B21,B23:4.7k;W:W3:E23,F23:blue;P:P3:G23,G24,G25:50k:3,B;C:C6:H24,GNB24:22n;W:W4:D23,D26:yellow;W:W5:A27,GN27:black;P:P2:C27,C29,C26:100k:2,A;W:W6:B29,OUT:green"
+        },
+        {
+            name: "MOSFET Boost",
+            pots: ["CRACKLE", "VOL", "BITE", "POT 4"],
+            defaults: [0.75, 0.55, 0.65, 0.50],
+            dsl: "W:W1:IN,A2:orange;C:C1:B2,B6:100n;R:R1:A6,VP6:10M;R:R2:D6,GN6:10M;M:M1:E8,E6,E7:BS170;R:R3:A8,VP8:3.9k;R:R4:A7,GN7:1.5k;W:W2:E7,F7:blue;P:P1:G9,G8,G7:5k:1,C;C:C2:H8,GNB8:10u;C:C3:C8,C14:100n;R:R5:B14,B17:4.7k;W:W4:E17,F17:blue;P:P3:G19,G18,G17:10k:3,C;M:M2:I18,H18,I21:BS170;W:W5:J21,GNB21:black;W:W6:D17,D24:yellow;W:W7:A25,GN25:black;P:P2:C25,C27,C24:100k:2,A;W:W8:B27,OUT:green"
+        },
+        {
+            name: "Opto Tremolo",
+            pots: ["RATE", "VOL", "DEPTH", "POT 4"],
+            defaults: [0.45, 0.70, 0.85, 0.50],
+            dsl: "W:W1:IN,A2:orange;C:C1:B2,B6:100n;R:R1:A6,GN6:1M;J:J1:E8,E6,E7:J201;R:R2:A8,VP8:10k;R:R3:A7,GN7:1k;C:C2:C8,C12:100n;R:R4:B12,B15:22k;V:V1:D15,GN15:OPTO_LFO:1,3;C:C3:C15,C19:100n;R:R5:A19,VP19:470k;R:R6:B19,GN19:100k;Q:Q1:E21,E19,E20:2N5088;R:R7:A21,VP21:10k;R:R8:A20,GN20:1.8k;C:C4:C21,C25:100n;W:W2:A26,GN26:black;P:P2:D26,D28,D25:100k:2,A;W:W3:C28,OUT:green"
+        },
+        {
+            name: "Opto Comp",
+            pots: ["COMP", "LEVEL", "POT 3", "POT 4"],
+            defaults: [0.85, 0.65, 0.50, 0.50],
+            dsl: "R:R_v1:A4,VP4:10k;R:R_v2:B4,GN4:10k;C:C0:C4,GN5:10u;W:W1:IN,A2:orange;C:C1:B2,B6:100n;R:R1:C6,C8:15k;W:W2:E8,F8:blue;C:C2:D8,D11:100n;R:R2:A11,A4:1M;O:U1:E11,E14,E17:TL072;R:R3:B14,B17:47k;R:R4:C14,C12:4.7k;C:C3:D12,GN12:4.7u;C:C4:D17,D25:1u;W:W3:A26,GN26:black;P:P2:C26,C28,C25:100k:2,A;W:W4:B28,OUT:green;W:W5:E17,F17:yellow;C:C5:G17,G19:2.2u;W:W6:J20,GNB20:black;P:P1:H20,H21,H19:10k:1,A;R:R5:G21,G23:220;D:D1:GNB23,I23:1N4148;V:V1:G8,GNB8,H23,GNB23:VTL5C1"
+        },
+        {
+            name: "Klon Centaur",
+            pots: ["GAIN", "OUTPUT", "TREBLE", "POT 4"],
+            defaults: [0.65, 0.65, 0.60, 0.50],
+            dsl: "R:R_v1:A4,VP4:10k;R:R_v2:B4,GN4:10k;C:C0:C4,GN5:10u;W:W_vr:E4,F4:red;W:W1:IN,A2:orange;C:C1:B2,B7:100n;R:R1:D7,D4:100k;O:U1:E7,E10,E12:TL072;P:P1B:B10,B11,B12:100k:1,B;W:W2:A11,A12:yellow;C:C9:A10,D12:390p;R:R2:C10,C9:4.7k;C:C2:D9,GN9:100n;C:C3:C12,C14:1u;R:R3:D14,D15:1k;D:D1:B15,GN15:1N34A;D:D2:GN16,B16:1N34A;W:W3:C15,C16:purple;C:C5:D16,D19:1u;R:R4:C19,C22:15k;W:W5:C7,F7:blue;C:C4:G7,G9:100n;P:P1A:H9,H10,H11:100k:1,B;W:W6:J11,GNB11:black;C:C8:I10,I19:1u;R:R5:H19,H22:22k;W:W7:F22,D22:blue;W:W9:G4,G21:red;W:W10:F21,D21:red;O:U2:E21,E22,E24:TL072;R:R7:B22,B24:47k;C:C7:C24,C25:1u;R:R8:D25,D26:6.8k;W:W11:E26,F26:blue;P:P3:G26,G27,G28:25k:3,B;C:C6:H27,GNB27:18n;W:W13:A27,GN27:black;P:P2:B27,B29,B26:100k:2,A;W:W14:C29,OUT:green"
+        },
+        {
+            name: "Bluesbreaker",
+            pots: ["GAIN", "VOL", "TONE", "POT 4"],
+            defaults: [0.70, 0.65, 0.60, 0.50],
+            dsl: "R:R_v1:A4,VP4:10k;R:R_v2:B4,GN4:10k;C:C0:C4,GN5:10u;W:W1:IN,A2:orange;C:C1:B2,B6:10n;R:R1:D6,D4:1M;O:U1:E6,E8,E10:TL072;R:R2:B8,B10:22k;R:R3:C8,C7:10k;C:C2:D7,GN7:100n;R:R4:D10,D12:10k;O:U2:E12,E14,E19:TL072;R:R5:C14,C13:3.3k;C:C3:D13,GN13:100n;R:R6:A14,A15:10k;P:P1:B15,B17,B19:100k:1,A;W:W2:A17,A19:yellow;W:W3:D14,F14:blue;W:W4:D19,F19:blue;D:D1:G14,G16:1N4148;D:D2:H16,H19:1N4148;D:D3:I19,I17:1N4148;D:D4:J17,J14:1N4148;C:C4:H14,G19:100p;C:C5:C19,C21:100n;R:R7:B21,B23:10k;W:W5:E23,F23:blue;P:P3:G23,G24,G25:25k:3,B;C:C6:H24,GNB24:22n;W:W6:D23,D26:yellow;W:W7:A27,GN27:black;P:P2:C27,C29,C26:100k:2,A;W:W8:B29,OUT:green"
+        },
+        {
             name: "Blank Board",
             pots: ["POT 1", "POT 2", "POT 3", "POT 4"],
             defaults: [0.50, 0.50, 0.50, 0.50],
@@ -101,8 +137,11 @@ function (event, funcs) {
         L: { val: "100m", pins: 2, prompts: ["Lead 1 hole", "Lead 2 hole"] },
         D: { val: "1N4148", pins: 2, prompts: ["Anode (+) hole", "Cathode (-/band) hole"] },
         Q: { val: "2N5088", pins: 3, prompts: ["Collector (C) hole", "Base (B) hole", "Emitter (E) hole"] },
+        J: { val: "J201", pins: 3, prompts: ["Drain (D) hole", "Gate (G) hole", "Source (S) hole"] },
+        M: { val: "BS170", pins: 3, prompts: ["Drain (D) hole", "Gate (G) hole", "Source (S) hole"] },
         P: { val: "100k", pins: 3, extra: "1,A", prompts: ["Lug 1 (CCW) hole", "Wiper (Mid) hole", "Lug 3 (CW) hole"] },
-        O: { val: "TL072", pins: 3, prompts: ["Non-Inv (+) hole", "Inv (-) hole", "Output hole"] }
+        O: { val: "TL072", pins: 3, prompts: ["Non-Inv (+) hole", "Inv (-) hole", "Output hole"] },
+        V: { val: "VTL5C1", pins: 4, extra: "1,3", prompts: ["LDR 1 hole", "LDR 2 hole", "LED+ hole", "LED- hole"] }
     };
 
     // Geometry for 30-column breadboard (viewBox 820 x 278)
@@ -260,6 +299,12 @@ function (event, funcs) {
                 if (c.type === "P") {
                     const idx = Math.max(0, Math.min(3, (parseInt((c.extra || "1").split(",")[0], 10) || 1) - 1));
                     labels[idx] = c.id + " " + c.val;
+                } else if (c.type === "V" && (c.val === "OPTO_LFO" || c.pins.length < 4)) {
+                    const ep = (c.extra || "1,3").split(",");
+                    const rIdx = Math.max(0, Math.min(3, (parseInt(ep[0], 10) || 1) - 1));
+                    const dIdx = Math.max(0, Math.min(3, (parseInt(ep[1], 10) || 3) - 1));
+                    labels[rIdx] = "RATE";
+                    labels[dIdx] = "DEPTH";
                 }
             }
         }
@@ -290,6 +335,14 @@ function (event, funcs) {
         return prefix + (maxN + 1);
     }
 
+    function activeToolPinInfo() {
+        const cfg = TOOL_DEFAULTS[st.tool];
+        if (st.tool === "V" && st.toolVal === "OPTO_LFO") {
+            return { pins: 2, prompts: ["LDR 1 hole", "LDR 2 hole"] };
+        }
+        return { pins: cfg.pins, prompts: cfg.prompts };
+    }
+
     function renderToolOptions() {
         const box = root.querySelector('[data-bb="tool-opts"]');
         if (!box) return;
@@ -300,12 +353,12 @@ function (event, funcs) {
             box.appendChild(span);
             return;
         }
-        const cfg = TOOL_DEFAULTS[st.tool];
+        const pinInfo = activeToolPinInfo();
         const stepIdx = st.pendingPins.length;
         const prompt = document.createElement("span");
         prompt.style.color = "#fbbf24";
         prompt.style.fontWeight = "600";
-        prompt.textContent = "[" + (stepIdx + 1) + "/" + cfg.pins + "] Click " + cfg.prompts[stepIdx] + ":";
+        prompt.textContent = "[" + (stepIdx + 1) + "/" + pinInfo.pins + "] Click " + pinInfo.prompts[stepIdx] + ":";
         box.appendChild(prompt);
 
         const makeSel = (opts, cur, onChg) => {
@@ -334,8 +387,28 @@ function (event, funcs) {
             box.appendChild(makeSel(["1N4148", "1N914", "1N34A", "LED_RED", "LED_GRN", "BAT41", "1N4001"], st.toolVal, v => { st.toolVal = v; }));
         } else if (st.tool === "Q") {
             box.appendChild(makeSel(["2N5088", "BC108", "2N3904", "2N2222", "AC128", "2N3906", "MPSA18"], st.toolVal, v => { st.toolVal = v; }));
+        } else if (st.tool === "J") {
+            box.appendChild(makeSel(["J201", "2N5457", "MPF102", "2N5485"], st.toolVal, v => { st.toolVal = v; }));
+        } else if (st.tool === "M") {
+            box.appendChild(makeSel(["BS170", "2N7000", "IRF510"], st.toolVal, v => { st.toolVal = v; }));
         } else if (st.tool === "O") {
             box.appendChild(makeSel(["TL072", "LM308", "JRC4558", "LM741", "NE5532"], st.toolVal, v => { st.toolVal = v; }));
+        } else if (st.tool === "V") {
+            box.appendChild(makeSel(["VTL5C1", "VTL5C3", "OPTO_LFO"], st.toolVal, v => {
+                st.toolVal = v;
+                st.pendingPins = [];
+                renderToolOptions();
+                renderBoard();
+            }));
+            if (st.toolVal === "OPTO_LFO") {
+                const parts = (st.toolExtra || "1,3").split(",");
+                box.appendChild(makeSel(["1", "2", "3", "4"], parts[0] || "1", v => {
+                    st.toolExtra = v + "," + ((st.toolExtra || "1,3").split(",")[1] || "3");
+                }));
+                box.appendChild(makeSel(["1", "2", "3", "4"], parts[1] || "3", v => {
+                    st.toolExtra = ((st.toolExtra || "1,3").split(",")[0] || "1") + "," + v;
+                }));
+            }
         } else if (st.tool === "P") {
             box.appendChild(makeSel(["1k", "5k", "10k", "20k", "50k", "100k", "250k", "500k", "1M"], st.toolVal, v => { st.toolVal = v; }));
             const parts = (st.toolExtra || "1,A").split(",");
@@ -402,10 +475,12 @@ function (event, funcs) {
                 if (v) { c.val = v; commitEdit(); }
             });
             insp.appendChild(inp);
-        } else if (c.type === "D" || c.type === "Q" || c.type === "O" || c.type === "W") {
+        } else if (c.type === "D" || c.type === "Q" || c.type === "J" || c.type === "M" || c.type === "O" || c.type === "W") {
             const listMap = {
                 D: ["1N4148", "1N914", "1N34A", "LED_RED", "LED_GRN", "BAT41", "1N4001"],
                 Q: ["2N5088", "BC108", "2N3904", "2N2222", "AC128", "2N3906", "MPSA18"],
+                J: ["J201", "2N5457", "MPF102", "2N5485"],
+                M: ["BS170", "2N7000", "IRF510"],
                 O: ["TL072", "LM308", "JRC4558", "LM741", "NE5532"],
                 W: Object.keys(WIRE_COLORS)
             };
@@ -420,6 +495,54 @@ function (event, funcs) {
             sel.addEventListener("mousedown", e => e.stopPropagation());
             sel.addEventListener("change", () => { c.val = sel.value; commitEdit(); });
             insp.appendChild(sel);
+        } else if (c.type === "V") {
+            const isLfo = c.val === "OPTO_LFO" || c.pins.length < 4;
+            if (!isLfo) {
+                const sel = document.createElement("select");
+                sel.className = "bb-select";
+                ["VTL5C1", "VTL5C3"].forEach(optVal => {
+                    const o = document.createElement("option");
+                    o.value = optVal; o.textContent = optVal;
+                    if (optVal === c.val) o.selected = true;
+                    sel.appendChild(o);
+                });
+                sel.addEventListener("mousedown", e => e.stopPropagation());
+                sel.addEventListener("change", () => { c.val = sel.value; commitEdit(); });
+                insp.appendChild(sel);
+            } else {
+                const ep = (c.extra || "1,3").split(",");
+                const selR = document.createElement("select");
+                selR.className = "bb-select";
+                ["1", "2", "3", "4"].forEach(k => {
+                    const o = document.createElement("option");
+                    o.value = k; o.textContent = "Rate K" + k;
+                    if (k === (ep[0] || "1")) o.selected = true;
+                    selR.appendChild(o);
+                });
+                selR.addEventListener("mousedown", e => e.stopPropagation());
+                selR.addEventListener("change", () => {
+                    const cur = (c.extra || "1,3").split(",");
+                    c.extra = selR.value + "," + (cur[1] || "3");
+                    commitEdit();
+                });
+                insp.appendChild(selR);
+
+                const selD = document.createElement("select");
+                selD.className = "bb-select";
+                ["1", "2", "3", "4"].forEach(k => {
+                    const o = document.createElement("option");
+                    o.value = k; o.textContent = "Depth K" + k;
+                    if (k === (ep[1] || "3")) o.selected = true;
+                    selD.appendChild(o);
+                });
+                selD.addEventListener("mousedown", e => e.stopPropagation());
+                selD.addEventListener("change", () => {
+                    const cur = (c.extra || "1,3").split(",");
+                    c.extra = (cur[0] || "1") + "," + selD.value;
+                    commitEdit();
+                });
+                insp.appendChild(selD);
+            }
         } else if (c.type === "P") {
             const inp = document.createElement("input");
             inp.className = "bb-input";
@@ -504,16 +627,17 @@ function (event, funcs) {
             renderBoard();
             return;
         }
-        const cfg = TOOL_DEFAULTS[st.tool];
+        const pinInfo = activeToolPinInfo();
         st.pendingPins.push(holeName);
-        if (st.pendingPins.length >= cfg.pins) {
+        if (st.pendingPins.length >= pinInfo.pins) {
             st.undoStack.push(serializeDSL(st.components));
+            const needExtra = (st.tool === "P") || (st.tool === "V" && st.toolVal === "OPTO_LFO");
             const newComp = {
                 type: st.tool,
                 id: nextIdFor(st.tool),
                 pins: st.pendingPins.slice(),
                 val: st.toolVal,
-                extra: st.tool === "P" ? st.toolExtra : ""
+                extra: needExtra ? st.toolExtra : ""
             };
             st.components.push(newComp);
             st.selectedIdx = st.components.length - 1;
@@ -688,6 +812,46 @@ function (event, funcs) {
             g.appendChild(svgEl("circle", { cx: cx - 13, cy, r: 2.5, fill: "#3f3f46" }));
             const lbl = svgEl("text", { x: cx + 2, y: cy + 3, "text-anchor": "middle", "font-size": "7.5", "font-weight": "700", fill: "#e4e4e7" });
             lbl.textContent = comp.val;
+            g.appendChild(lbl);
+        } else if (comp.type === "J" || comp.type === "M") {
+            // Drain, Gate, Source (TO-92 style, indigo/gold for JFET, teal/slate for MOSFET)
+            const pd = pts[0], pg = pts[1], ps = pts[2];
+            const cx = (pd.x + pg.x + ps.x) / 3;
+            const cy = (pd.y + pg.y + ps.y) / 3 - 10;
+            const isJfet = comp.type === "J";
+            const bodyFill = isJfet ? "#312e81" : "#115e59";
+            const accentCol = isJfet ? "#fbbf24" : "#2dd4bf";
+            [pd, pg, ps].forEach((pt, pi) => {
+                g.appendChild(svgEl("line", { x1: pt.x, y1: pt.y, x2: cx, y2: cy, stroke: "#64748b", "stroke-width": 1.8 }));
+                const t = svgEl("text", { x: pt.x, y: pt.y + 9, "text-anchor": "middle", "font-size": "7", "font-weight": "800", fill: bodyFill });
+                t.textContent = ["D", "G", "S"][pi];
+                g.appendChild(t);
+            });
+            g.appendChild(svgEl("path", {
+                d: "M " + (cx - 10) + " " + (cy + 5) + " L " + (cx + 10) + " " + (cy + 5) + " A 10 10 0 1 0 " + (cx - 10) + " " + (cy + 5) + " Z",
+                fill: bodyFill, stroke: "#020617", "stroke-width": 1
+            }));
+            g.appendChild(svgEl("line", { x1: cx - 7, y1: cy + 2, x2: cx + 7, y2: cy + 2, stroke: accentCol, "stroke-width": 1.6 }));
+            const lbl = svgEl("text", { x: cx, y: cy - 11, "text-anchor": "middle", "font-size": "8", "font-weight": "800", fill: bodyFill, stroke: "#f1efe8", "stroke-width": "2.2", "paint-order": "stroke" });
+            lbl.textContent = comp.id + " " + comp.val;
+            g.appendChild(lbl);
+        } else if (comp.type === "V") {
+            // Matte-black tubular Vactrol / Optocoupler with glowing optical LED dot
+            const isLfo = comp.val === "OPTO_LFO" || pts.length < 4;
+            let cx = 0, cy = 0;
+            pts.forEach(pt => { cx += pt.x; cy += pt.y; });
+            cx /= pts.length;
+            cy /= pts.length;
+            pts.forEach((pt, pi) => {
+                const isLed = !isLfo && pi >= 2;
+                g.appendChild(svgEl("line", { x1: pt.x, y1: pt.y, x2: cx, y2: cy, stroke: isLed ? "#f87171" : "#94a3b8", "stroke-width": 1.8 }));
+                g.appendChild(svgEl("circle", { cx: pt.x, cy: pt.y, r: 2.2, fill: isLed ? "#ef4444" : "#38bdf8" }));
+            });
+            g.appendChild(svgEl("rect", { x: cx - 18, y: cy - 8.5, width: 36, height: 17, rx: 6, fill: "#111827", stroke: "#475569", "stroke-width": 1.2 }));
+            // Glowing internal optical LED indicator
+            g.appendChild(svgEl("circle", { cx: cx - 11, cy, r: 3, fill: isLfo ? "#f59e0b" : "#ef4444", stroke: "#fef08a", "stroke-width": 0.6 }));
+            const lbl = svgEl("text", { x: cx + 3.5, y: cy + 2.8, "text-anchor": "middle", "font-size": "6.8", "font-weight": "700", fill: "#e2e8f0" });
+            lbl.textContent = isLfo ? "LFO-OPT" : comp.val;
             g.appendChild(lbl);
         }
 

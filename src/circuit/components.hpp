@@ -15,7 +15,10 @@ enum class CompType : uint8_t {
     Diode,
     BJT,
     Potentiometer,
-    OpAmp
+    OpAmp,
+    JFET,
+    MOSFET,
+    Vactrol
 };
 
 enum class PotTaper : uint8_t {
@@ -50,6 +53,33 @@ struct OpAmpParams {
     double Rout;        // Output impedance (Ohm)
     double Rin;         // Input impedance (Ohm)
     double Vheadroom;   // Rail headroom loss from VCC and GND (V)
+};
+
+struct JFETParams {
+    const char* name;
+    double Vp;      // Pinch-off voltage (V, negative for N-channel)
+    double Beta;    // Transconductance parameter (A/V^2); Idss = Beta * Vp^2
+    double Lambda;  // Channel-length modulation (1/V)
+    double Is_gate; // Gate-channel p-n junction saturation current (A)
+};
+
+struct MOSFETParams {
+    const char* name;
+    double Vth;     // Gate threshold voltage (V, positive for N-ch enhancement)
+    double Kp;      // Transconductance parameter (A/V^2)
+    double Lambda;  // Channel-length modulation (1/V)
+    double Is_body; // Intrinsic S->D body diode saturation current (A)
+};
+
+struct VactrolParams {
+    const char* name;
+    bool is_lfo;        // true = 2-pin LFO-driven LDR, false = 4-pin LED + LDR optocoupler
+    double R_dark;      // Dark cell resistance (Ohm)
+    double R_on;        // Fully illuminated cell resistance (Ohm)
+    double tau_atk;     // Optical attack time constant (s)
+    double tau_rel;     // Optical CdS release/decay time constant (s)
+    double I_led_ref;   // LED current (A) for ~50% illumination in 4-pin opto mode
+    double gamma;       // Photoconductive nonlinearity exponent
 };
 
 // Standard thermal voltage at 300K
@@ -101,6 +131,46 @@ inline const OpAmpParams& lookupOpAmp(const std::string& model) {
         if (model == m.name) return m;
     }
     return kModels[0]; // default TL072
+}
+
+inline const JFETParams& lookupJFET(const std::string& model) {
+    static const JFETParams kModels[] = {
+        // name,     Vp,     Beta,     Lambda, Is_gate
+        {"J201",    -0.85,  1.40e-3,  0.008,  1.0e-13},
+        {"2N5457",  -1.60,  1.17e-3,  0.005,  1.0e-13},
+        {"MPF102",  -2.40,  1.15e-3,  0.006,  1.0e-13},
+        {"2N5485",  -2.00,  1.25e-3,  0.005,  1.0e-13},
+    };
+    for (const auto& m : kModels) {
+        if (model == m.name) return m;
+    }
+    return kModels[0]; // default J201
+}
+
+inline const MOSFETParams& lookupMOSFET(const std::string& model) {
+    static const MOSFETParams kModels[] = {
+        // name,     Vth,   Kp,    Lambda, Is_body
+        {"BS170",   1.90,  0.08,  0.020,  2.52e-9},
+        {"2N7000",  2.05,  0.07,  0.020,  2.52e-9},
+        {"IRF510",  3.00,  0.25,  0.015,  5.00e-9},
+    };
+    for (const auto& m : kModels) {
+        if (model == m.name) return m;
+    }
+    return kModels[0]; // default BS170
+}
+
+inline const VactrolParams& lookupVactrol(const std::string& model) {
+    static const VactrolParams kModels[] = {
+        // name,        is_lfo, R_dark, R_on,   tau_atk, tau_rel, I_led_ref, gamma
+        {"VTL5C1",      false,  500e3,  500.0,  0.0025,  0.045,   0.003,     1.4},
+        {"VTL5C3",      false,  1.0e6,  1500.0, 0.0050,  0.120,   0.002,     1.3},
+        {"OPTO_LFO",    true,   500e3,  1200.0, 0.0040,  0.035,   0.003,     1.5},
+    };
+    for (const auto& m : kModels) {
+        if (model == m.name) return m;
+    }
+    return kModels[0]; // default VTL5C1
 }
 
 inline double evalPotTaper(double t, PotTaper taper) {
@@ -214,6 +284,144 @@ inline double evalShockleyI(double vd, double Is, double inv_nvt) {
         const double gd_max = (Is * inv_nvt) * ex_max;
         const double id_max = Is * (ex_max - 1.0);
         return id_max + gd_max * (vd - kMaxExpArg / inv_nvt);
+    }
+}
+
+// C1-continuous Shichman-Hodges N-channel JFET channel model (forward & inverted vds)
+// Returns drain-to-source current ich and exact partial derivatives (d/dvd, d/dvg, d/dvs).
+inline void evalJFETChannel(double vgs, double vgd, double vds,
+                            double beta, double vp, double lambda,
+                            double& ich, double& g_d, double& g_g, double& g_s) {
+    if (vds >= 0.0) {
+        const double vov = vgs - vp;
+        if (vov <= 0.0) {
+            ich = g_d = g_g = g_s = 0.0;
+            return;
+        }
+        const double lterm = 1.0 + lambda * vds;
+        if (vds < vov) {
+            const double poly = (2.0 * vov - vds) * vds;
+            ich = beta * poly * lterm;
+            const double gm  = 2.0 * beta * vds * lterm;
+            const double gds = beta * (2.0 * (vov - vds) * lterm + lambda * poly);
+            g_g = gm;
+            g_d = gds;
+            g_s = -(gm + gds);
+        } else {
+            const double vov2 = vov * vov;
+            ich = beta * vov2 * lterm;
+            const double gm  = 2.0 * beta * vov * lterm;
+            const double gds = beta * lambda * vov2;
+            g_g = gm;
+            g_d = gds;
+            g_s = -(gm + gds);
+        }
+    } else {
+        const double vsd = -vds;
+        const double vov = vgd - vp;
+        if (vov <= 0.0) {
+            ich = g_d = g_g = g_s = 0.0;
+            return;
+        }
+        const double lterm = 1.0 + lambda * vsd;
+        if (vsd < vov) {
+            const double poly = (2.0 * vov - vsd) * vsd;
+            ich = -beta * poly * lterm;
+            const double gm  = 2.0 * beta * vsd * lterm;
+            const double gsd = beta * (2.0 * (vov - vsd) * lterm + lambda * poly);
+            g_g = -gm;
+            g_s = -gsd;
+            g_d = gm + gsd;
+        } else {
+            const double vov2 = vov * vov;
+            ich = -beta * vov2 * lterm;
+            const double gm  = 2.0 * beta * vov * lterm;
+            const double gsd = beta * lambda * vov2;
+            g_g = -gm;
+            g_s = -gsd;
+            g_d = gm + gsd;
+        }
+    }
+}
+
+// Smooth C-infinity softplus overdrive for enhancement MOSFET subthreshold knee
+inline void evalMosSoftplus(double vg_ref, double vth, double& vov, double& dvov) {
+    constexpr double kNsVt = 2.0 * kVt; // ~51.7 mV smooth subthreshold transition
+    constexpr double kInvNsVt = 1.0 / kNsVt;
+    const double u = (vg_ref - vth) * kInvNsVt;
+    if (u <= -20.0) {
+        vov = 0.0;
+        dvov = 0.0;
+    } else if (u >= 20.0) {
+        vov = vg_ref - vth;
+        dvov = 1.0;
+    } else if (u >= 0.0) {
+        const double emu = fastExp(-u);
+        vov = (vg_ref - vth) + kNsVt * std::log(1.0 + emu);
+        dvov = 1.0 / (1.0 + emu);
+    } else {
+        const double eu = fastExp(u);
+        vov = kNsVt * std::log(1.0 + eu);
+        dvov = eu / (1.0 + eu);
+    }
+}
+
+// Smooth SPICE Level-1 N-channel enhancement MOSFET channel model (forward & inverted vds)
+inline void evalMOSFETChannel(double vgs, double vgd, double vds,
+                              double kp, double vth, double lambda,
+                              double& ich, double& g_d, double& g_g, double& g_s) {
+    const double half_kp = 0.5 * kp;
+    if (vds >= 0.0) {
+        double vov = 0.0, dvov = 0.0;
+        evalMosSoftplus(vgs, vth, vov, dvov);
+        if (vov <= 0.0) {
+            ich = g_d = g_g = g_s = 0.0;
+            return;
+        }
+        const double lterm = 1.0 + lambda * vds;
+        if (vds < vov) {
+            const double poly = (2.0 * vov - vds) * vds;
+            ich = half_kp * poly * lterm;
+            const double gm  = kp * vds * lterm * dvov;
+            const double gds = half_kp * (2.0 * (vov - vds) * lterm + lambda * poly);
+            g_g = gm;
+            g_d = gds;
+            g_s = -(gm + gds);
+        } else {
+            const double vov2 = vov * vov;
+            ich = half_kp * vov2 * lterm;
+            const double gm  = kp * vov * lterm * dvov;
+            const double gds = half_kp * lambda * vov2;
+            g_g = gm;
+            g_d = gds;
+            g_s = -(gm + gds);
+        }
+    } else {
+        const double vsd = -vds;
+        double vov = 0.0, dvov = 0.0;
+        evalMosSoftplus(vgd, vth, vov, dvov);
+        if (vov <= 0.0) {
+            ich = g_d = g_g = g_s = 0.0;
+            return;
+        }
+        const double lterm = 1.0 + lambda * vsd;
+        if (vsd < vov) {
+            const double poly = (2.0 * vov - vsd) * vsd;
+            ich = -half_kp * poly * lterm;
+            const double gm  = kp * vsd * lterm * dvov;
+            const double gsd = half_kp * (2.0 * (vov - vsd) * lterm + lambda * poly);
+            g_g = -gm;
+            g_s = -gsd;
+            g_d = gm + gsd;
+        } else {
+            const double vov2 = vov * vov;
+            ich = -half_kp * vov2 * lterm;
+            const double gm  = kp * vov * lterm * dvov;
+            const double gsd = half_kp * lambda * vov2;
+            g_g = -gm;
+            g_s = -gsd;
+            g_d = gm + gsd;
+        }
     }
 }
 

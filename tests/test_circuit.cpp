@@ -150,7 +150,7 @@ static void testBasicPhysics() {
 }
 
 static void testAllPresets() {
-    std::printf("\n=== Test 2: All 13 Guitar Pedal Breadboard Presets ===\n");
+    std::printf("\n=== Test 2: All %zu Guitar Pedal Breadboard Presets ===\n", kNumPresets);
     const auto* presets = getPresets();
     for (size_t i = 0; i < kNumPresets; ++i) {
         const auto& p = presets[i];
@@ -173,13 +173,13 @@ static void testAllPresets() {
         CHECK(std::isfinite(m.rms) && m.rms > 0.02, "Preset %zu (%s) output too weak (rms=%.5f)", i, p.short_name, m.rms);
         CHECK(std::fabs(m.dc_offset) < 0.05, "Preset %zu (%s) excessive DC offset (%.4f)", i, p.short_name, m.dc_offset);
 
-        // Verify fuzz/distortion/octave pedals actually produce rich harmonics!
-        if (i <= 3 || i == 5 || i == 6 || i == 7 || i == 9) {
+        // Verify fuzz/distortion/octave/overdrive pedals actually produce rich harmonics!
+        if (i <= 3 || i == 5 || i == 6 || i == 7 || i == 9 || i == 12 || i == 13 || i == 16 || i == 17) {
             CHECK(m.thd_pct > 10.0, "Preset %zu (%s) expected distortion/fuzz THD > 10%%, got %.2f%%",
                   i, p.short_name, m.thd_pct);
         }
         // Verify Blank Board is clean linear bypass
-        if (i == 12) {
+        if (i == 18) {
             CHECK(m.thd_pct < 0.1, "Blank bypass should be clean linear");
         }
     }
@@ -317,6 +317,116 @@ static void testAllPresets() {
         std::printf("  Electra asymmetric clip: +peak=%.3fV, -peak=-%.3fV (diff=%.3fV)\n",
                     m.peak_pos, std::fabs(m.peak_neg), asym);
         CHECK(asym > 0.03, "Electra Si+Ge diodes should produce asymmetric waveform");
+    }
+
+    // Verify JFET Valve Overdrive (J201 + 2N5457) Drive & Tone controls
+    {
+        auto net = compileBreadboardNetlist(presets[12].netlist); // JFET Valve OD
+        MNASolver s;
+        s.compile(net, 48000.0, 2, 9.0, {0.15, 0.7, 0.7, 0.5});
+        auto m_lo = measureSine(s, 200.0, 0.12, 9.0, {0.15, 0.7, 0.7, 0.5});
+        auto m_hi = measureSine(s, 200.0, 0.12, 9.0, {0.95, 0.7, 0.7, 0.5});
+        auto m_dk = measureSine(s, 3000.0, 0.05, 9.0, {0.40, 0.7, 0.05, 0.5});
+        auto m_br = measureSine(s, 3000.0, 0.05, 9.0, {0.40, 0.7, 0.95, 0.5});
+        std::printf("  JFET Valve OD Drive=0.15: rms=%.3fV THD=%.1f%% | Drive=0.95: rms=%.3fV THD=%.1f%% | Tone3k[%.3f->%.3f]\n",
+                    m_lo.rms, m_lo.thd_pct, m_hi.rms, m_hi.thd_pct, m_dk.rms, m_br.rms);
+        CHECK(m_hi.thd_pct > m_lo.thd_pct + 12.0, "JFET Valve OD Drive should increase tube-like overdrive THD");
+        CHECK(m_br.rms > m_dk.rms * 1.5, "JFET Valve OD Tone should sweep 3kHz treble");
+    }
+
+    // Verify MOSFET Boost / OD (BS170 SHO-style Crackle gain + diode-wired BS170 asymmetric Bite)
+    {
+        auto net = compileBreadboardNetlist(presets[13].netlist); // MOSFET Boost
+        MNASolver s;
+        s.compile(net, 48000.0, 2, 9.0, {0.05, 0.7, 0.05, 0.5});
+        auto m_cln  = measureSine(s, 200.0, 0.08, 9.0, {0.05, 0.7, 0.05, 0.5});
+        auto m_bst  = measureSine(s, 200.0, 0.08, 9.0, {0.95, 0.7, 0.05, 0.5});
+        auto m_bite = measureSine(s, 200.0, 0.20, 9.0, {0.85, 0.8, 0.95, 0.5});
+        double asym = std::fabs(m_bite.peak_pos - std::fabs(m_bite.peak_neg));
+        std::printf("  MOSFET Boost Crackle[0.05->0.95]: rms %.3fV->%.3fV | Bite asym +%.3fV/-%.3fV (diff=%.3fV, THD=%.1f%%)\n",
+                    m_cln.rms, m_bst.rms, m_bite.peak_pos, std::fabs(m_bite.peak_neg), asym, m_bite.thd_pct);
+        CHECK(m_bst.rms > m_cln.rms * 2.5, "MOSFET Crackle pot should strongly boost signal");
+        CHECK(m_bite.thd_pct > 15.0 && asym > 0.05, "Diode-wired BS170 Bite should add asymmetric MOSFET clipping");
+    }
+
+    // Verify Optical Tremolo LFO modulation depth (Vactrol OPTO_LFO)
+    {
+        auto net = compileBreadboardNetlist(presets[14].netlist); // Opto Tremolo
+        MNASolver s;
+        // Rate=0.70 (~4.6 Hz, period ~216ms), Depth=0.95
+        std::array<double, 4> pots = {0.70, 0.80, 0.95, 0.50};
+        s.compile(net, 48000.0, 2, 9.0, pots);
+        const double two_pi = 6.28318530717958647692;
+        // Warm up 100ms
+        for (int i = 0; i < 4800; ++i)
+            s.processSample(0.20 * std::sin(two_pi * 400.0 * i / 48000.0), 9.0, pots);
+        // Measure short 10ms window RMS across 300ms (> 1 full LFO cycle)
+        double min_rms = 1e9, max_rms = 0.0;
+        for (int w = 0; w < 30; ++w) {
+            double sq = 0.0;
+            for (int k = 0; k < 480; ++k) {
+                int idx = 4800 + w * 480 + k;
+                double y = s.processSample(0.20 * std::sin(two_pi * 400.0 * idx / 48000.0), 9.0, pots);
+                sq += y * y;
+            }
+            double wrms = std::sqrt(sq / 480.0);
+            if (wrms < min_rms) min_rms = wrms;
+            if (wrms > max_rms) max_rms = wrms;
+        }
+        std::printf("  Opto Tremolo (Depth=0.95): window RMS min=%.3fV max=%.3fV (ratio=%.2fx)\n",
+                    min_rms, max_rms, (min_rms > 1e-6) ? (max_rms / min_rms) : 99.0);
+        CHECK(max_rms > min_rms * 2.5, "Optical tremolo should produce deep smooth amplitude modulation");
+    }
+
+    // Verify Optical Feedback Compressor (4-pin VTL5C1 LED -> LDR gain reduction)
+    {
+        auto net = compileBreadboardNetlist(presets[15].netlist); // Opto Comp
+        MNASolver s;
+        std::array<double, 4> pots_comp = {0.95, 0.80, 0.50, 0.50};
+        std::array<double, 4> pots_off  = {0.00, 0.80, 0.50, 0.50};
+        s.compile(net, 48000.0, 2, 9.0, pots_comp);
+        auto m_quiet = measureSine(s, 200.0, 0.04, 9.0, pots_comp);
+        auto m_loud  = measureSine(s, 200.0, 0.40, 9.0, pots_comp);
+        auto m_uncomp = measureSine(s, 200.0, 0.40, 9.0, pots_off);
+        double gain_quiet = m_quiet.rms / (0.04 * 0.70710678);
+        double gain_loud  = m_loud.rms  / (0.40 * 0.70710678);
+        double gr_db = 20.0 * std::log10(gain_quiet / std::max(gain_loud, 1e-6));
+        std::printf("  Opto Comp (VTL5C1): quietGain=%.2fx loudGain=%.2fx (GR=%.1f dB) | Comp=0 loudRMS=%.3fV vs Comp=0.95 %.3fV\n",
+                    gain_quiet, gain_loud, gr_db, m_uncomp.rms, m_loud.rms);
+        CHECK(gr_db > 4.0, "Optical compressor should produce >4dB gain reduction on loud signals");
+        CHECK(m_uncomp.rms > m_loud.rms * 1.4, "Turning Comp knob to 0 should release optical gain reduction");
+    }
+
+    // Verify Klon Centaur: Clean Boost at Gain=0, 1N34A Ge overdrive at Gain=0.95, Active Treble cut/boost
+    {
+        auto net = compileBreadboardNetlist(presets[16].netlist); // Klon Centaur
+        MNASolver s;
+        s.compile(net, 48000.0, 2, 9.0, {0.0, 0.8, 0.5, 0.5});
+        auto m_cln = measureSine(s, 300.0, 0.10, 9.0, {0.0, 0.8, 0.5, 0.5});
+        auto m_od  = measureSine(s, 300.0, 0.10, 9.0, {0.95, 0.8, 0.5, 0.5});
+        auto m_dk  = measureSine(s, 3000.0, 0.05, 9.0, {0.2, 0.8, 0.05, 0.5});
+        auto m_br  = measureSine(s, 3000.0, 0.05, 9.0, {0.2, 0.8, 0.95, 0.5});
+        std::printf("  Klon Centaur Gain=0.00: rms=%.3fV THD=%.1f%% | Gain=0.95: rms=%.3fV THD=%.1f%% | ActiveTreble3k[%.3f->%.3f]\n",
+                    m_cln.rms, m_cln.thd_pct, m_od.rms, m_od.thd_pct, m_dk.rms, m_br.rms);
+        CHECK(m_cln.rms > 0.05 && m_cln.thd_pct < 3.0, "Klon Gain=0 should pass clean boost path");
+        CHECK(m_od.thd_pct > 20.0, "Klon Gain=0.95 should drive 1N34A Ge overdrive clipping");
+        CHECK(m_br.rms > m_dk.rms * 2.0, "Klon Active Treble should strongly sweep 3kHz");
+    }
+
+    // Verify Marshall Bluesbreaker: high-headroom 4-diode soft clipping & Tone sweep
+    {
+        auto net = compileBreadboardNetlist(presets[17].netlist); // Bluesbreaker
+        MNASolver s;
+        s.compile(net, 48000.0, 2, 9.0, {0.05, 0.75, 0.6, 0.5});
+        auto m_lo = measureSine(s, 250.0, 0.05, 9.0, {0.05, 0.75, 0.6, 0.5});
+        auto m_hi = measureSine(s, 250.0, 0.20, 9.0, {0.95, 0.75, 0.6, 0.5});
+        auto m_dk = measureSine(s, 3000.0, 0.04, 9.0, {0.25, 0.75, 0.05, 0.5});
+        auto m_br = measureSine(s, 3000.0, 0.04, 9.0, {0.25, 0.75, 0.95, 0.5});
+        std::printf("  Bluesbreaker LoGain: rms=%.3fV THD=%.1f%% | HiGain: rms=%.3fV THD=%.1f%% | Tone3k[%.3f->%.3f]\n",
+                    m_lo.rms, m_lo.thd_pct, m_hi.rms, m_hi.thd_pct, m_dk.rms, m_br.rms);
+        CHECK(m_lo.thd_pct < 3.0, "Bluesbreaker low gain / light pick should stay sparkling clean");
+        CHECK(m_hi.thd_pct > 15.0, "Bluesbreaker high gain should engage 4-diode soft clipping");
+        CHECK(m_br.rms > m_dk.rms * 1.8, "Bluesbreaker Tone should sweep 3kHz treble");
     }
 }
 

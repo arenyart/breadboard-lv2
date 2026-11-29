@@ -55,6 +55,9 @@ bool MNASolver::compile(const CompiledNetlist& net,
     diodes_.clear();
     bjts_.clear();
     opamps_.clear();
+    jfets_.clear();
+    mosfets_.clear();
+    vactrols_.clear();
 
     v_sol_.fill(0.0);
     v_next_.fill(0.0);
@@ -156,6 +159,48 @@ bool MNASolver::compile(const CompiledNetlist& net,
                 }
                 break;
             }
+            case CompType::JFET: {
+                int nd = c.nodes[0], ng = c.nodes[1], ns = c.nodes[2];
+                if (!(nd == ng && ng == ns)) {
+                    const JFETParams& jp = lookupJFET(c.model);
+                    double nvt = kVt;
+                    double vcrit = nvt * std::log(nvt / (1.41421356237 * jp.Is_gate));
+                    jfets_.push_back({nd, ng, ns, -1, -1, -1, jp, 1.0 / nvt, vcrit,
+                                      0.0, 0.0, 0.0, 0.0, 0.0});
+                }
+                break;
+            }
+            case CompType::MOSFET: {
+                int nd = c.nodes[0], ng = c.nodes[1], ns = c.nodes[2];
+                if (!(nd == ng && ng == ns)) {
+                    const MOSFETParams& mp = lookupMOSFET(c.model);
+                    double nvt_b = 1.752 * kVt;
+                    double vcrit_b = nvt_b * std::log(nvt_b / (1.41421356237 * mp.Is_body));
+                    mosfets_.push_back({nd, ng, ns, -1, -1, -1, mp, 1.0 / nvt_b, vcrit_b,
+                                        0.0, 0.0, 0.0, 0.0});
+                }
+                break;
+            }
+            case CompType::Vactrol: {
+                int nr1 = c.nodes[0], nr2 = c.nodes[1];
+                int nla = (c.nodes.size() >= 4) ? c.nodes[2] : -1;
+                int nlc = (c.nodes.size() >= 4) ? c.nodes[3] : -1;
+                if (nr1 != nr2) {
+                    const VactrolParams& vp = lookupVactrol(c.model);
+                    const DiodeParams lp = lookupDiode("LED_RED");
+                    double nvt_l = lp.n * kVt;
+                    double vcrit_l = nvt_l * std::log(nvt_l / (1.41421356237 * lp.Is));
+                    double g_dark = 1.0 / vp.R_dark;
+                    double g_on = 1.0 / vp.R_on;
+                    double a_atk = 1.0 - std::exp(-dt_ / vp.tau_atk);
+                    double a_rel = 1.0 - std::exp(-dt_ / vp.tau_rel);
+                    vactrols_.push_back({nr1, nr2, nla, nlc, -1, -1, -1, -1,
+                                         vp, lp, 1.0 / nvt_l, vcrit_l, 0.0, 0.0,
+                                         c.pot_index, c.pot_index2, 0.0, 0.0,
+                                         g_dark, g_on, g_dark, g_dark, a_atk, a_rel});
+                }
+                break;
+            }
         }
     }
 
@@ -189,6 +234,24 @@ void MNASolver::buildPartition() {
         if (op.np > 0) is_nl[op.np] = true;
         if (op.nm > 0) is_nl[op.nm] = true;
         if (op.no > 0) is_nl[op.no] = true;
+    }
+    for (const auto& j : jfets_) {
+        if (j.nd > 0) is_nl[j.nd] = true;
+        if (j.ng > 0) is_nl[j.ng] = true;
+        if (j.ns > 0) is_nl[j.ns] = true;
+    }
+    for (const auto& m : mosfets_) {
+        if (m.nd > 0) is_nl[m.nd] = true;
+        if (m.ng > 0) is_nl[m.ng] = true;
+        if (m.ns > 0) is_nl[m.ns] = true;
+    }
+    for (const auto& v : vactrols_) {
+        if (v.nr1 > 0) is_nl[v.nr1] = true;
+        if (v.nr2 > 0) is_nl[v.nr2] = true;
+        if (!v.p.is_lfo) {
+            if (v.nla > 0) is_nl[v.nla] = true;
+            if (v.nlc > 0) is_nl[v.nlc] = true;
+        }
     }
 
     // Track which nodes can ever receive RHS currents or have voltages read in transient steps
@@ -245,6 +308,22 @@ void MNASolver::buildPartition() {
         op.mm = (op.nm > 0) ? orig_to_nl[op.nm] : -1;
         op.mo = (op.no > 0) ? orig_to_nl[op.no] : -1;
     }
+    for (auto& j : jfets_) {
+        j.md = (j.nd > 0) ? orig_to_nl[j.nd] : -1;
+        j.mg = (j.ng > 0) ? orig_to_nl[j.ng] : -1;
+        j.ms = (j.ns > 0) ? orig_to_nl[j.ns] : -1;
+    }
+    for (auto& m : mosfets_) {
+        m.md = (m.nd > 0) ? orig_to_nl[m.nd] : -1;
+        m.mg = (m.ng > 0) ? orig_to_nl[m.ng] : -1;
+        m.ms = (m.ns > 0) ? orig_to_nl[m.ns] : -1;
+    }
+    for (auto& v : vactrols_) {
+        v.mr1 = (v.nr1 > 0) ? orig_to_nl[v.nr1] : -1;
+        v.mr2 = (v.nr2 > 0) ? orig_to_nl[v.nr2] : -1;
+        v.mla = (!v.p.is_lfo && v.nla > 0) ? orig_to_nl[v.nla] : -1;
+        v.mlc = (!v.p.is_lfo && v.nlc > 0) ? orig_to_nl[v.nlc] : -1;
+    }
 }
 
 void MNASolver::setSampleRate(double sample_rate, int oversample_factor) {
@@ -275,6 +354,10 @@ void MNASolver::setSampleRate(double sample_rate, int oversample_factor) {
     }
     for (auto& l : inds_) {
         l.g_eq = dt_ / (2.0 * l.l);
+    }
+    for (auto& v : vactrols_) {
+        v.alpha_atk = 1.0 - std::exp(-dt_ / v.p.tau_atk);
+        v.alpha_rel = 1.0 - std::exp(-dt_ / v.p.tau_rel);
     }
     if (num_nodes_ > 0 && status_ != CircuitStatus::ShortedRail && status_ != CircuitStatus::Error) {
         rebuildStaticLinear(false);
@@ -677,6 +760,67 @@ void MNASolver::evalNLResidual(const double* __restrict__ v_nl,
 
         r_out[op.mo] += op.go * (vo - vtarget);
     }
+
+    // Add nonlinear JFET channel + gate-junction currents
+    for (const auto& j : jfets_) {
+        const double vd = (j.md >= 0) ? v_nl[j.md] : 0.0;
+        const double vg = (j.mg >= 0) ? v_nl[j.mg] : 0.0;
+        const double vs = (j.ms >= 0) ? v_nl[j.ms] : 0.0;
+        const double vgs = vg - vs;
+        const double vgd = vg - vd;
+        const double vds = vd - vs;
+
+        double ich = 0.0, gd_ch = 0.0, gg_ch = 0.0, gs_ch = 0.0;
+        evalJFETChannel(vgs, vgd, vds, j.p.Beta, j.p.Vp, j.p.Lambda, ich, gd_ch, gg_ch, gs_ch);
+        const double igs = evalShockleyI(vgs, j.p.Is_gate, j.inv_nvt_g);
+        const double igd = evalShockleyI(vgd, j.p.Is_gate, j.inv_nvt_g);
+
+        const double Id = ich - igd + kGmin * (2.0 * vd - vg - vs);
+        const double Ig = igs + igd + kGmin * (2.0 * vg - vd - vs);
+        const double Is = -ich - igs + kGmin * (2.0 * vs - vd - vg);
+        if (j.md >= 0) r_out[j.md] += Id;
+        if (j.mg >= 0) r_out[j.mg] += Ig;
+        if (j.ms >= 0) r_out[j.ms] += Is;
+    }
+
+    // Add nonlinear MOSFET channel + intrinsic S->D body diode currents
+    for (const auto& m : mosfets_) {
+        const double vd = (m.md >= 0) ? v_nl[m.md] : 0.0;
+        const double vg = (m.mg >= 0) ? v_nl[m.mg] : 0.0;
+        const double vs = (m.ms >= 0) ? v_nl[m.ms] : 0.0;
+        const double vgs = vg - vs;
+        const double vgd = vg - vd;
+        const double vds = vd - vs;
+
+        double ich = 0.0, gd_ch = 0.0, gg_ch = 0.0, gs_ch = 0.0;
+        evalMOSFETChannel(vgs, vgd, vds, m.p.Kp, m.p.Vth, m.p.Lambda, ich, gd_ch, gg_ch, gs_ch);
+        const double ibody = evalShockleyI(vs - vd, m.p.Is_body, m.inv_nvt_b);
+
+        const double Id = ich - ibody + kGmin * (vd - vs);
+        const double Ig = kGmin * (vg - vs);
+        const double Is = -ich + ibody + kGmin * (vs - vd) + kGmin * (vs - vg);
+        if (m.md >= 0) r_out[m.md] += Id;
+        if (m.mg >= 0) r_out[m.mg] += Ig;
+        if (m.ms >= 0) r_out[m.ms] += Is;
+    }
+
+    // Add Vactrol LDR current + (for 4-pin opto) internal LED current
+    for (const auto& v : vactrols_) {
+        const double vr1 = (v.mr1 >= 0) ? v_nl[v.mr1] : 0.0;
+        const double vr2 = (v.mr2 >= 0) ? v_nl[v.mr2] : 0.0;
+        const double ildr = v.g_ldr * (vr1 - vr2);
+        if (v.mr1 >= 0) r_out[v.mr1] += ildr;
+        if (v.mr2 >= 0) r_out[v.mr2] -= ildr;
+
+        if (!v.p.is_lfo) {
+            const double vla = (v.mla >= 0) ? v_nl[v.mla] : 0.0;
+            const double vlc = (v.mlc >= 0) ? v_nl[v.mlc] : 0.0;
+            const double vled = vla - vlc;
+            const double iled = evalShockleyI(vled, v.led_p.Is, v.inv_nvt_led) + kGmin * vled;
+            if (v.mla >= 0) r_out[v.mla] += iled;
+            if (v.mlc >= 0) r_out[v.mlc] -= iled;
+        }
+    }
 }
 
 bool MNASolver::junctionDriftOk(const double* __restrict__ v_nl, double vcc_volts) const {
@@ -715,6 +859,40 @@ bool MNASolver::junctionDriftOk(const double* __restrict__ v_nl, double vcc_volt
         if ((x > 6.0 && x_lu > 6.0) || (x < -6.0 && x_lu < -6.0)) continue;
         if (std::fabs(x - x_lu) > 0.35) return false;
     }
+    for (const auto& j : jfets_) {
+        const double vd = (j.md >= 0) ? v_nl[j.md] : 0.0;
+        const double vg = (j.mg >= 0) ? v_nl[j.mg] : 0.0;
+        const double vs = (j.ms >= 0) ? v_nl[j.ms] : 0.0;
+        const double vgs = vg - vs;
+        const double vgd = vg - vd;
+        const double vds = vd - vs;
+        if (std::fabs(vgs - j.vgs_lu) > 0.05 || std::fabs(vgd - j.vgd_lu) > 0.05) return false;
+        if (std::fabs(vds - j.vds_lu) > 0.20) return false;
+        if ((vgs > 0.20 || j.vgs_lu > 0.20) && std::fabs(vgs - j.vgs_lu) > 0.025) return false;
+        if ((vgd > 0.20 || j.vgd_lu > 0.20) && std::fabs(vgd - j.vgd_lu) > 0.025) return false;
+    }
+    for (const auto& m : mosfets_) {
+        const double vd = (m.md >= 0) ? v_nl[m.md] : 0.0;
+        const double vg = (m.mg >= 0) ? v_nl[m.mg] : 0.0;
+        const double vs = (m.ms >= 0) ? v_nl[m.ms] : 0.0;
+        const double vgs = vg - vs;
+        const double vds = vd - vs;
+        const double vbd = vs - vd;
+        if ((vgs > m.p.Vth - 0.3 || m.vgs_lu > m.p.Vth - 0.3) &&
+            (std::fabs(vgs - m.vgs_lu) > 0.04 || std::fabs(vds - m.vds_lu) > 0.20)) {
+            return false;
+        }
+        if ((vbd > 0.15 || m.vbd_lu > 0.15) && std::fabs(vbd - m.vbd_lu) > 0.025) return false;
+    }
+    for (const auto& v : vactrols_) {
+        if (std::fabs(v.g_ldr - v.g_ldr_lu) > 0.15 * v.g_ldr_lu + 1e-6) return false;
+        if (!v.p.is_lfo) {
+            const double vla = (v.mla >= 0) ? v_nl[v.mla] : 0.0;
+            const double vlc = (v.mlc >= 0) ? v_nl[v.mlc] : 0.0;
+            const double vled = vla - vlc;
+            if ((vled > 0.6 || v.vled_lu > 0.6) && std::fabs(vled - v.vled_lu) > 0.030) return false;
+        }
+    }
     return true;
 }
 
@@ -731,6 +909,15 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
     for (auto& d : diodes_) d.vd_prev = 0.0;
     for (auto& q : bjts_) { q.vbe_prev = 0.0; q.vbc_prev = 0.0; }
     for (auto& op : opamps_) op.vdiff_prev = 0.0;
+    for (auto& j : jfets_) { j.vgs_prev = 0.0; j.vgd_prev = 0.0; }
+    for (auto& m : mosfets_) { m.vbd_prev = 0.0; }
+    for (auto& v : vactrols_) {
+        v.vled_prev = 0.0;
+        v.lfo_phase = 0.0;
+        v.light = v.p.is_lfo ? (0.5 * pots[static_cast<size_t>(v.pot_depth)]) : 0.0;
+        double l_eff = v.light * std::sqrt(std::max(0.0, v.light));
+        v.g_ldr = v.g_dark + (v.g_on - v.g_dark) * l_eff;
+    }
 
     // 4-step source stepping on VCC guarantees convergence even for high-gain / feedback fuzzes
     constexpr int kSteps = 4;
@@ -864,6 +1051,104 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
                 if (op.np > 0) A_work_[static_cast<size_t>((o - 1) * n + (op.np - 1))] -= go * a_eff;
                 if (op.nm > 0) A_work_[static_cast<size_t>((o - 1) * n + (op.nm - 1))] += go * a_eff;
                 b_work_[static_cast<size_t>(o - 1)] += go * (vtarget - a_eff * vdiff);
+            }
+
+            // Stamp JFETs (Shichman-Hodges channel + gate-source & gate-drain p-n junctions)
+            for (auto& j : jfets_) {
+                double vd = (j.nd > 0) ? v_sol_[static_cast<size_t>(j.nd - 1)] : 0.0;
+                double vg = (j.ng > 0) ? v_sol_[static_cast<size_t>(j.ng - 1)] : 0.0;
+                double vs = (j.ns > 0) ? v_sol_[static_cast<size_t>(j.ns - 1)] : 0.0;
+                double vgs = vg - vs;
+                double vgd = vg - vd;
+                double vds = vd - vs;
+
+                double vgs_lim = (iter > 0) ? pnjlim(vgs, j.vgs_prev, kVt, j.vcrit_g) : vgs;
+                double vgd_lim = (iter > 0) ? pnjlim(vgd, j.vgd_prev, kVt, j.vcrit_g) : vgd;
+                j.vgs_prev = vgs_lim;
+                j.vgd_prev = vgd_lim;
+
+                double igs = 0.0, ggs = 0.0, igd = 0.0, ggd = 0.0;
+                evalShockley(vgs_lim, j.p.Is_gate, j.inv_nvt_g, igs, ggs);
+                evalShockley(vgd_lim, j.p.Is_gate, j.inv_nvt_g, igd, ggd);
+
+                double ich = 0.0, gd_ch = 0.0, gg_ch = 0.0, gs_ch = 0.0;
+                evalJFETChannel(vgs, vgd, vds, j.p.Beta, j.p.Vp, j.p.Lambda, ich, gd_ch, gg_ch, gs_ch);
+
+                auto addA = [&](int r, int c, double val) {
+                    if (r > 0 && c > 0) A_work_[static_cast<size_t>((r - 1) * n + (c - 1))] += val;
+                };
+                // Channel Jacobian
+                addA(j.nd, j.nd, gd_ch);  addA(j.nd, j.ng, gg_ch);  addA(j.nd, j.ns, gs_ch);
+                addA(j.ns, j.nd, -gd_ch); addA(j.ns, j.ng, -gg_ch); addA(j.ns, j.ns, -gs_ch);
+                double ieq_ch = ich - (gd_ch * vd + gg_ch * vg + gs_ch * vs);
+                if (j.nd > 0) b_work_[static_cast<size_t>(j.nd - 1)] -= ieq_ch;
+                if (j.ns > 0) b_work_[static_cast<size_t>(j.ns - 1)] += ieq_ch;
+
+                // Gate junctions + symmetric kGmin
+                stampG(A_work_.data(), n, j.ng, j.ns, ggs + kGmin);
+                stampG(A_work_.data(), n, j.ng, j.nd, ggd + kGmin);
+                stampG(A_work_.data(), n, j.nd, j.ns, kGmin);
+                double ieq_gs = igs - ggs * vgs_lim;
+                double ieq_gd = igd - ggd * vgd_lim;
+                if (j.ng > 0) b_work_[static_cast<size_t>(j.ng - 1)] -= (ieq_gs + ieq_gd);
+                if (j.ns > 0) b_work_[static_cast<size_t>(j.ns - 1)] += ieq_gs;
+                if (j.nd > 0) b_work_[static_cast<size_t>(j.nd - 1)] += ieq_gd;
+            }
+
+            // Stamp MOSFETs (smooth softplus Level-1 channel + intrinsic S->D body diode)
+            for (auto& m : mosfets_) {
+                double vd = (m.nd > 0) ? v_sol_[static_cast<size_t>(m.nd - 1)] : 0.0;
+                double vg = (m.ng > 0) ? v_sol_[static_cast<size_t>(m.ng - 1)] : 0.0;
+                double vs = (m.ns > 0) ? v_sol_[static_cast<size_t>(m.ns - 1)] : 0.0;
+                double vgs = vg - vs;
+                double vgd = vg - vd;
+                double vds = vd - vs;
+                double vbd = vs - vd;
+                double vbd_lim = (iter > 0) ? pnjlim(vbd, m.vbd_prev, 1.752 * kVt, m.vcrit_b) : vbd;
+                m.vbd_prev = vbd_lim;
+
+                double ibody = 0.0, gbody = 0.0;
+                evalShockley(vbd_lim, m.p.Is_body, m.inv_nvt_b, ibody, gbody);
+
+                double ich = 0.0, gd_ch = 0.0, gg_ch = 0.0, gs_ch = 0.0;
+                evalMOSFETChannel(vgs, vgd, vds, m.p.Kp, m.p.Vth, m.p.Lambda, ich, gd_ch, gg_ch, gs_ch);
+
+                auto addA = [&](int r, int c, double val) {
+                    if (r > 0 && c > 0) A_work_[static_cast<size_t>((r - 1) * n + (c - 1))] += val;
+                };
+                addA(m.nd, m.nd, gd_ch);  addA(m.nd, m.ng, gg_ch);  addA(m.nd, m.ns, gs_ch);
+                addA(m.ns, m.nd, -gd_ch); addA(m.ns, m.ng, -gg_ch); addA(m.ns, m.ns, -gs_ch);
+                double ieq_ch = ich - (gd_ch * vd + gg_ch * vg + gs_ch * vs);
+                if (m.nd > 0) b_work_[static_cast<size_t>(m.nd - 1)] -= ieq_ch;
+                if (m.ns > 0) b_work_[static_cast<size_t>(m.ns - 1)] += ieq_ch;
+
+                stampG(A_work_.data(), n, m.ns, m.nd, gbody + kGmin);
+                stampG(A_work_.data(), n, m.ng, m.ns, kGmin);
+                double ieq_b = ibody - gbody * vbd_lim;
+                if (m.ns > 0) b_work_[static_cast<size_t>(m.ns - 1)] -= ieq_b;
+                if (m.nd > 0) b_work_[static_cast<size_t>(m.nd - 1)] += ieq_b;
+            }
+
+            // Stamp Vactrols (LDR conductance + internal LED for 4-pin optocouplers)
+            for (auto& v : vactrols_) {
+                stampG(A_work_.data(), n, v.nr1, v.nr2, v.g_ldr);
+                if (!v.p.is_lfo) {
+                    double vla = (v.nla > 0) ? v_sol_[static_cast<size_t>(v.nla - 1)] : 0.0;
+                    double vlc = (v.nlc > 0) ? v_sol_[static_cast<size_t>(v.nlc - 1)] : 0.0;
+                    double vled = vla - vlc;
+                    if (iter > 0) {
+                        vled = pnjlim(vled, v.vled_prev, v.led_p.n * kVt, v.vcrit_led);
+                    }
+                    v.vled_prev = vled;
+                    double iled = 0.0, gled = 0.0;
+                    evalShockley(vled, v.led_p.Is, v.inv_nvt_led, iled, gled);
+                    gled += kGmin;
+                    iled += kGmin * vled;
+                    double ieq = iled - gled * vled;
+                    stampG(A_work_.data(), n, v.nla, v.nlc, gled);
+                    if (v.nla > 0) b_work_[static_cast<size_t>(v.nla - 1)] -= ieq;
+                    if (v.nlc > 0) b_work_[static_cast<size_t>(v.nlc - 1)] += ieq;
+                }
             }
 
             if (!solveLinearSystem(n, A_work_.data(), b_work_.data(), v_next_.data())) {
@@ -1068,6 +1353,25 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
                 double vm = (op.mm >= 0) ? v_nl[op.mm] : 0.0;
                 op.vdiff_prev = vp - vm;
             }
+            for (auto& j : jfets_) {
+                double vd = (j.md >= 0) ? v_nl[j.md] : 0.0;
+                double vg = (j.mg >= 0) ? v_nl[j.mg] : 0.0;
+                double vs = (j.ms >= 0) ? v_nl[j.ms] : 0.0;
+                j.vgs_prev = vg - vs;
+                j.vgd_prev = vg - vd;
+            }
+            for (auto& m : mosfets_) {
+                double vd = (m.md >= 0) ? v_nl[m.md] : 0.0;
+                double vs = (m.ms >= 0) ? v_nl[m.ms] : 0.0;
+                m.vbd_prev = vs - vd;
+            }
+            for (auto& v : vactrols_) {
+                if (!v.p.is_lfo) {
+                    double vla = (v.mla >= 0) ? v_nl[v.mla] : 0.0;
+                    double vlc = (v.mlc >= 0) ? v_nl[v.mlc] : 0.0;
+                    v.vled_prev = vla - vlc;
+                }
+            }
 
             constexpr int kMaxNR = 14;
             for (int nr = 0; nr < kMaxNR; ++nr) {
@@ -1188,6 +1492,111 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
                     b_work_[static_cast<size_t>(o)] += go * (vtarget - a_eff * vdiff);
                 }
 
+                // Stamp nonlinear JFETs directly into M x M
+                for (auto& j : jfets_) {
+                    double vd = (j.md >= 0) ? v_nl[j.md] : 0.0;
+                    double vg = (j.mg >= 0) ? v_nl[j.mg] : 0.0;
+                    double vs = (j.ms >= 0) ? v_nl[j.ms] : 0.0;
+                    double vgs = vg - vs;
+                    double vgd = vg - vd;
+                    double vds = vd - vs;
+
+                    double vgs_lim = (nr > 0) ? pnjlim(vgs, j.vgs_prev, kVt, j.vcrit_g) : vgs;
+                    double vgd_lim = (nr > 0) ? pnjlim(vgd, j.vgd_prev, kVt, j.vcrit_g) : vgd;
+                    j.vgs_prev = vgs_lim;
+                    j.vgd_prev = vgd_lim;
+                    j.vgs_lu = vgs;
+                    j.vgd_lu = vgd;
+                    j.vds_lu = vds;
+
+                    double igs = 0.0, ggs = 0.0, igd = 0.0, ggd = 0.0;
+                    evalShockley(vgs_lim, j.p.Is_gate, j.inv_nvt_g, igs, ggs);
+                    evalShockley(vgd_lim, j.p.Is_gate, j.inv_nvt_g, igd, ggd);
+
+                    double ich = 0.0, gd_ch = 0.0, gg_ch = 0.0, gs_ch = 0.0;
+                    evalJFETChannel(vgs, vgd, vds, j.p.Beta, j.p.Vp, j.p.Lambda, ich, gd_ch, gg_ch, gs_ch);
+
+                    auto addA0 = [&](int r, int c, double val) {
+                        if (r >= 0 && c >= 0) LU_cache_[static_cast<size_t>(r * M + c)] += val;
+                    };
+                    addA0(j.md, j.md, gd_ch);  addA0(j.md, j.mg, gg_ch);  addA0(j.md, j.ms, gs_ch);
+                    addA0(j.ms, j.md, -gd_ch); addA0(j.ms, j.mg, -gg_ch); addA0(j.ms, j.ms, -gs_ch);
+                    double ieq_ch = ich - (gd_ch * vd + gg_ch * vg + gs_ch * vs);
+                    if (j.md >= 0) b_work_[static_cast<size_t>(j.md)] -= ieq_ch;
+                    if (j.ms >= 0) b_work_[static_cast<size_t>(j.ms)] += ieq_ch;
+
+                    stampG0(LU_cache_.data(), M, j.mg, j.ms, ggs + kGmin);
+                    stampG0(LU_cache_.data(), M, j.mg, j.md, ggd + kGmin);
+                    stampG0(LU_cache_.data(), M, j.md, j.ms, kGmin);
+                    double ieq_gs = igs - ggs * vgs_lim;
+                    double ieq_gd = igd - ggd * vgd_lim;
+                    if (j.mg >= 0) b_work_[static_cast<size_t>(j.mg)] -= (ieq_gs + ieq_gd);
+                    if (j.ms >= 0) b_work_[static_cast<size_t>(j.ms)] += ieq_gs;
+                    if (j.md >= 0) b_work_[static_cast<size_t>(j.md)] += ieq_gd;
+                }
+
+                // Stamp nonlinear MOSFETs directly into M x M
+                for (auto& m : mosfets_) {
+                    double vd = (m.md >= 0) ? v_nl[m.md] : 0.0;
+                    double vg = (m.mg >= 0) ? v_nl[m.mg] : 0.0;
+                    double vs = (m.ms >= 0) ? v_nl[m.ms] : 0.0;
+                    double vgs = vg - vs;
+                    double vgd = vg - vd;
+                    double vds = vd - vs;
+                    double vbd = vs - vd;
+                    double vbd_lim = (nr > 0) ? pnjlim(vbd, m.vbd_prev, 1.752 * kVt, m.vcrit_b) : vbd;
+                    m.vbd_prev = vbd_lim;
+                    m.vgs_lu = vgs;
+                    m.vds_lu = vds;
+                    m.vbd_lu = vbd;
+
+                    double ibody = 0.0, gbody = 0.0;
+                    evalShockley(vbd_lim, m.p.Is_body, m.inv_nvt_b, ibody, gbody);
+
+                    double ich = 0.0, gd_ch = 0.0, gg_ch = 0.0, gs_ch = 0.0;
+                    evalMOSFETChannel(vgs, vgd, vds, m.p.Kp, m.p.Vth, m.p.Lambda, ich, gd_ch, gg_ch, gs_ch);
+
+                    auto addA0 = [&](int r, int c, double val) {
+                        if (r >= 0 && c >= 0) LU_cache_[static_cast<size_t>(r * M + c)] += val;
+                    };
+                    addA0(m.md, m.md, gd_ch);  addA0(m.md, m.mg, gg_ch);  addA0(m.md, m.ms, gs_ch);
+                    addA0(m.ms, m.md, -gd_ch); addA0(m.ms, m.mg, -gg_ch); addA0(m.ms, m.ms, -gs_ch);
+                    double ieq_ch = ich - (gd_ch * vd + gg_ch * vg + gs_ch * vs);
+                    if (m.md >= 0) b_work_[static_cast<size_t>(m.md)] -= ieq_ch;
+                    if (m.ms >= 0) b_work_[static_cast<size_t>(m.ms)] += ieq_ch;
+
+                    stampG0(LU_cache_.data(), M, m.ms, m.md, gbody + kGmin);
+                    stampG0(LU_cache_.data(), M, m.mg, m.ms, kGmin);
+                    double ieq_b = ibody - gbody * vbd_lim;
+                    if (m.ms >= 0) b_work_[static_cast<size_t>(m.ms)] -= ieq_b;
+                    if (m.md >= 0) b_work_[static_cast<size_t>(m.md)] += ieq_b;
+                }
+
+                // Stamp Vactrols directly into M x M (LDR conductance + internal LED for 4-pin opto)
+                for (auto& v : vactrols_) {
+                    v.g_ldr_lu = v.g_ldr;
+                    stampG0(LU_cache_.data(), M, v.mr1, v.mr2, v.g_ldr);
+                    if (!v.p.is_lfo) {
+                        double vla = (v.mla >= 0) ? v_nl[v.mla] : 0.0;
+                        double vlc = (v.mlc >= 0) ? v_nl[v.mlc] : 0.0;
+                        double vled = vla - vlc;
+                        if (nr > 0) {
+                            vled = pnjlim(vled, v.vled_prev, v.led_p.n * kVt, v.vcrit_led);
+                        }
+                        v.vled_prev = vled;
+                        v.vled_lu = vled;
+
+                        double iled = 0.0, gled = 0.0;
+                        evalShockley(vled, v.led_p.Is, v.inv_nvt_led, iled, gled);
+                        gled += kGmin;
+                        iled += kGmin * vled;
+                        double ieq = iled - gled * vled;
+                        stampG0(LU_cache_.data(), M, v.mla, v.mlc, gled);
+                        if (v.mla >= 0) b_work_[static_cast<size_t>(v.mla)] -= ieq;
+                        if (v.mlc >= 0) b_work_[static_cast<size_t>(v.mlc)] += ieq;
+                    }
+                }
+
                 if (!luFactor(M, LU_cache_.data(), perm_cache_.data())) {
                     lu_valid_ = false;
                     return 0.0;
@@ -1288,6 +1697,33 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
         double i_now = l.i_prev + l.g_eq * (v_now + l.v_prev);
         l.v_prev = v_now;
         l.i_prev = i_now;
+    }
+
+    // Update Vactrol optical CdS phosphor state (asymmetric attack / release inertia)
+    for (auto& v : vactrols_) {
+        double target = 0.0;
+        if (v.p.is_lfo) {
+            const double rate_norm = pots[static_cast<size_t>(v.pot_rate)];
+            const double depth = pots[static_cast<size_t>(v.pot_depth)];
+            // Exponential rate sweep: 0.5 Hz (CCW) to 12.0 Hz (CW)
+            const double rate_hz = 0.5 * fastExp(rate_norm * 3.1780538303479458);
+            v.lfo_phase += 2.0 * kPi * rate_hz * dt_;
+            if (v.lfo_phase >= 2.0 * kPi) v.lfo_phase -= 2.0 * kPi;
+            target = depth * 0.5 * (1.0 + std::sin(v.lfo_phase));
+        } else {
+            const double vla = (v.nla > 0) ? v_sol_[static_cast<size_t>(v.nla - 1)] : 0.0;
+            const double vlc = (v.nlc > 0) ? v_sol_[static_cast<size_t>(v.nlc - 1)] : 0.0;
+            const double iled = evalShockleyI(vla - vlc, v.led_p.Is, v.inv_nvt_led);
+            if (iled > 0.0) {
+                target = iled / (iled + v.p.I_led_ref);
+            }
+        }
+        const double alpha = (target > v.light) ? v.alpha_atk : v.alpha_rel;
+        v.light += alpha * (target - v.light);
+        if (v.light < 0.0) v.light = 0.0;
+        else if (v.light > 1.0) v.light = 1.0;
+        const double l_eff = v.light * std::sqrt(v.light);
+        v.g_ldr = v.g_dark + (v.g_on - v.g_dark) * l_eff;
     }
 
     double vout = (out_node_ > 0) ? v_sol_[static_cast<size_t>(out_node_ - 1)] : 0.0;

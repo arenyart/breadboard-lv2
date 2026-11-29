@@ -38,7 +38,13 @@
         <option value="9">10 · Green Ringer Octave-Up (1N34A)</option>
         <option value="10">11 · Dallas Rangemaster (AC128 Ge)</option>
         <option value="11">12 · 3-Band Amp Tone Stack (TMB)</option>
-        <option value="12">13 · Blank Breadboard (Bypass)</option>
+        <option value="12">13 · JFET Valve Overdrive (J201 + 2N5457)</option>
+        <option value="13">14 · MOSFET Boost / OD (BS170 SHO)</option>
+        <option value="14">15 · Optical Tremolo (Vactrol LFO)</option>
+        <option value="15">16 · Optical Compressor (VTL5C1 Vactrol)</option>
+        <option value="16">17 · Klon Centaur (Dual-Path Ge OD)</option>
+        <option value="17">18 · Marshall Bluesbreaker (4-Diode OD)</option>
+        <option value="18">19 · Blank Breadboard (Bypass)</option>
       </select>
     </div>
 
@@ -92,15 +98,18 @@
   <!-- Component Palette Toolbar -->
   <div class="bb-toolbar">
     <div class="bb-tool-group" data-bb="tools">
-      <button type="button" class="bb-tool active" data-tool="select" title="Select / Edit component">Select</button>
+      <button type="button" class="bb-tool active" data-tool="select" title="Select / Edit component">Sel</button>
       <button type="button" class="bb-tool" data-tool="W" title="Place jumper wire (2 clicks)">Wire</button>
       <button type="button" class="bb-tool" data-tool="R" title="Place Resistor (2 clicks)">Res</button>
       <button type="button" class="bb-tool" data-tool="C" title="Place Capacitor (2 clicks)">Cap</button>
       <button type="button" class="bb-tool" data-tool="L" title="Place Inductor (2 clicks)">Ind</button>
       <button type="button" class="bb-tool" data-tool="D" title="Place Diode: Anode -> Cathode">Diode</button>
-      <button type="button" class="bb-tool" data-tool="Q" title="Place Transistor: C -> B -> E">BJT</button>
-      <button type="button" class="bb-tool" data-tool="P" title="Place Potentiometer: Lug1 -> Wiper -> Lug3">Pot</button>
+      <button type="button" class="bb-tool" data-tool="Q" title="Place BJT Transistor: C -> B -> E">BJT</button>
+      <button type="button" class="bb-tool" data-tool="J" title="Place N-Ch JFET: Drain -> Gate -> Source">JFET</button>
+      <button type="button" class="bb-tool" data-tool="M" title="Place N-Ch MOSFET: Drain -> Gate -> Source">MOS</button>
       <button type="button" class="bb-tool" data-tool="O" title="Place Op-Amp: +In -> -In -> Out">OpAmp</button>
+      <button type="button" class="bb-tool" data-tool="V" title="Place Optocoupler / Vactrol (4-pin VTL5C1/C3 or 2-pin LFO)">Opto</button>
+      <button type="button" class="bb-tool" data-tool="P" title="Place Potentiometer: Lug1 -> Wiper -> Lug3">Pot</button>
     </div>
 
     <div class="bb-tool-opts" data-bb="tool-opts">

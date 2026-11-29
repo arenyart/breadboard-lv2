@@ -21,8 +21,9 @@ struct ParsedComponent {
     std::vector<int> strip_ids;   // raw breadboard strip IDs
     std::vector<int> nodes;       // compacted electrical node IDs (0 = GND)
     double value = 0.0;           // Ohms, Farads, Henries
-    std::string model;            // Diode/BJT/OpAmp model or wire color
-    int pot_index = 0;            // 0..3 for POT1..POT4
+    std::string model;            // Diode/BJT/OpAmp/JFET/MOSFET/Vactrol model or wire color
+    int pot_index = 0;            // 0..3 for POT1..POT4 (or LFO Rate pot)
+    int pot_index2 = 2;           // 0..3 for LFO Depth pot (Vactrol OPTO_LFO)
     PotTaper pot_taper = PotTaper::Linear;
 };
 

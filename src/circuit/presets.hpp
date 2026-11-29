@@ -13,7 +13,7 @@ struct BreadboardPreset {
     const char* netlist;
 };
 
-constexpr size_t kNumPresets = 13;
+constexpr size_t kNumPresets = 19;
 
 inline const BreadboardPreset* getPresets() {
     static const BreadboardPreset kPresets[kNumPresets] = {
@@ -403,7 +403,221 @@ inline const BreadboardPreset* getPresets() {
             "W:W7:C29,OUT:green"
         },
 
-        // 12: Blank Breadboard (Bypass Jumper)
+        // 12: Fetzer Valve / 2-Stage JFET Overdrive (J201 + 2N5457)
+        {
+            "JFET Valve Overdrive (J201 + 2N5457)",
+            "JFET Valve OD",
+            "Warm 2-stage Tweed/Blackface-inspired JFET overdrive using J201 and 2N5457 transistors. Quadratic channel saturation and gate-junction grid compression yield lush tube-like 2nd-harmonic crunch.",
+            {"Drive", "Volume", "Tone", "Aux 4"},
+            {0.75f, 0.65f, 0.60f, 0.50f},
+            "W:W1:IN,A2:orange;"
+            "C:C1:B2,B6:100n;"
+            "R:R1:A6,GN6:1M;"
+            "J:J1:E8,E6,E7:J201;"
+            "R:R2:A8,VP8:12k;"
+            "R:R3:A7,GN7:1k;"
+            "C:C2:B7,GN8:22u;"
+            "C:C3:C8,C11:100n;"
+            "W:W2:A12,GN12:black;"
+            "P:P1:B12,B13,B11:100k:1,A;"
+            "R:R4:D13,D15:10k;"
+            "R:R5:A15,GN15:1M;"
+            "J:J2:E17,E15,E16:2N5457;"
+            "R:R6:A17,VP17:5.6k;"
+            "R:R7:A16,GN16:1k;"
+            "C:C4:B16,GN17:10u;"
+            "C:C5:C17,C21:100n;"
+            "R:R8:B21,B23:4.7k;"
+            "W:W3:E23,F23:blue;"
+            "P:P3:G23,G24,G25:50k:3,B;"
+            "C:C6:H24,GNB24:22n;"
+            "W:W4:D23,D26:yellow;"
+            "W:W5:A27,GN27:black;"
+            "P:P2:C27,C29,C26:100k:2,A;"
+            "W:W6:B29,OUT:green"
+        },
+
+        // 13: MOSFET Boost & Asymmetric Overdrive (BS170 SHO / OCD Style)
+        {
+            "MOSFET Boost / OD (BS170 SHO)",
+            "MOSFET Boost",
+            "High-impedance 5M-ohm BS170 MOSFET boost inspired by the Z.Vex SHO with Crackle/Gain source bypass plus a blendable diode-wired BS170 asymmetric MOSFET clipper (Bite).",
+            {"Crackle", "Volume", "Bite", "Aux 4"},
+            {0.75f, 0.55f, 0.65f, 0.50f},
+            "W:W1:IN,A2:orange;"
+            "C:C1:B2,B6:100n;"
+            "R:R1:A6,VP6:10M;"
+            "R:R2:D6,GN6:10M;"
+            "M:M1:E8,E6,E7:BS170;"
+            "R:R3:A8,VP8:3.9k;"
+            "R:R4:A7,GN7:1.5k;"
+            "W:W2:E7,F7:blue;"
+            "P:P1:G9,G8,G7:5k:1,C;"
+            "C:C2:H8,GNB8:10u;"
+            "C:C3:C8,C14:100n;"
+            "R:R5:B14,B17:4.7k;"
+            "W:W4:E17,F17:blue;"
+            "P:P3:G19,G18,G17:10k:3,C;"
+            "M:M2:I18,H18,I21:BS170;"
+            "W:W5:J21,GNB21:black;"
+            "W:W6:D17,D24:yellow;"
+            "W:W7:A25,GN25:black;"
+            "P:P2:C25,C27,C24:100k:2,A;"
+            "W:W8:B27,OUT:green"
+        },
+
+        // 14: Optical Vactrol Tremolo (J201 + OPTO_LFO + 2N5088)
+        {
+            "Optical Tremolo (Vactrol LFO)",
+            "Opto Tremolo",
+            "Classic Blackface/Demeter-style optical tremolo. A J201 high-Z preamp feeds an LFO-driven CdS Vactrol shunt cell with authentic asymmetric phosphor decay and 2N5088 makeup gain.",
+            {"Rate", "Volume", "Depth", "Aux 4"},
+            {0.45f, 0.70f, 0.85f, 0.50f},
+            "W:W1:IN,A2:orange;"
+            "C:C1:B2,B6:100n;"
+            "R:R1:A6,GN6:1M;"
+            "J:J1:E8,E6,E7:J201;"
+            "R:R2:A8,VP8:10k;"
+            "R:R3:A7,GN7:1k;"
+            "C:C2:C8,C12:100n;"
+            "R:R4:B12,B15:22k;"
+            "V:V1:D15,GN15:OPTO_LFO:1,3;"
+            "C:C3:C15,C19:100n;"
+            "R:R5:A19,VP19:470k;"
+            "R:R6:B19,GN19:100k;"
+            "Q:Q1:E21,E19,E20:2N5088;"
+            "R:R7:A21,VP21:10k;"
+            "R:R8:A20,GN20:1.8k;"
+            "C:C4:C21,C25:100n;"
+            "W:W2:A26,GN26:black;"
+            "P:P2:D26,D28,D25:100k:2,A;"
+            "W:W3:C28,OUT:green"
+        },
+
+        // 15: Optical Feedback Compressor (4-Pin VTL5C1 + TL072)
+        {
+            "Optical Compressor (VTL5C1 Vactrol)",
+            "Opto Comp",
+            "True circuit-driven LA-2A/Diamond-style optical feedback compressor. A TL072 recovery amp drives the physical LED inside a 4-pin VTL5C1 Vactrol to smoothly clamp loud transients.",
+            {"Comp", "Level", "Aux 3", "Aux 4"},
+            {0.85f, 0.65f, 0.50f, 0.50f},
+            "R:R_v1:A4,VP4:10k;"
+            "R:R_v2:B4,GN4:10k;"
+            "C:C0:C4,GN5:10u;"
+            "W:W1:IN,A2:orange;"
+            "C:C1:B2,B6:100n;"
+            "R:R1:C6,C8:15k;"
+            "W:W2:E8,F8:blue;"
+            "C:C2:D8,D11:100n;"
+            "R:R2:A11,A4:1M;"
+            "O:U1:E11,E14,E17:TL072;"
+            "R:R3:B14,B17:47k;"
+            "R:R4:C14,C12:4.7k;"
+            "C:C3:D12,GN12:4.7u;"
+            "C:C4:D17,D25:1u;"
+            "W:W3:A26,GN26:black;"
+            "P:P2:C26,C28,C25:100k:2,A;"
+            "W:W4:B28,OUT:green;"
+            "W:W5:E17,F17:yellow;"
+            "C:C5:G17,G19:2.2u;"
+            "W:W6:J20,GNB20:black;"
+            "P:P1:H20,H21,H19:10k:1,A;"
+            "R:R5:G21,G23:220;"
+            "D:D1:GNB23,I23:1N4148;"
+            "V:V1:G8,GNB8,H23,GNB23:VTL5C1"
+        },
+
+        // 16: Klon Centaur (Dual-Path Clean Blend + 1N34A Ge Hard Clip + Treble)
+        {
+            "Klon Centaur (Dual-Path Ge Overdrive)",
+            "Klon Centaur",
+            "Legendary transparent overdrive with true dual-gang Gain control (P1A + P1B) blending a sparkling clean boost path with a mid-focused TL072 + 1N34A Germanium hard-clipped path into an inverting TL072 summing amp and Treble control.",
+            {"Gain", "Output", "Treble", "Aux 4"},
+            {0.65f, 0.65f, 0.60f, 0.50f},
+            "R:R_v1:A4,VP4:10k;"
+            "R:R_v2:B4,GN4:10k;"
+            "C:C0:C4,GN5:10u;"
+            "W:W_vr:E4,F4:red;"
+            "W:W1:IN,A2:orange;"
+            "C:C1:B2,B7:100n;"
+            "R:R1:D7,D4:100k;"
+            "O:U1:E7,E10,E12:TL072;"
+            "P:P1B:B10,B11,B12:100k:1,B;"
+            "W:W2:A11,A12:yellow;"
+            "C:C9:A10,D12:390p;"
+            "R:R2:C10,C9:4.7k;"
+            "C:C2:D9,GN9:100n;"
+            "C:C3:C12,C14:1u;"
+            "R:R3:D14,D15:1k;"
+            "D:D1:B15,GN15:1N34A;"
+            "D:D2:GN16,B16:1N34A;"
+            "W:W3:C15,C16:purple;"
+            "C:C5:D16,D19:1u;"
+            "R:R4:C19,C22:15k;"
+            "W:W5:C7,F7:blue;"
+            "C:C4:G7,G9:100n;"
+            "P:P1A:H9,H10,H11:100k:1,B;"
+            "W:W6:J11,GNB11:black;"
+            "C:C8:I10,I19:1u;"
+            "R:R5:H19,H22:22k;"
+            "W:W7:F22,D22:blue;"
+            "W:W9:G4,G21:red;"
+            "W:W10:F21,D21:red;"
+            "O:U2:E21,E22,E24:TL072;"
+            "R:R7:B22,B24:47k;"
+            "C:C7:C24,C25:1u;"
+            "R:R8:D25,D26:6.8k;"
+            "W:W11:E26,F26:blue;"
+            "P:P3:G26,G27,G28:25k:3,B;"
+            "C:C6:H27,GNB27:18n;"
+            "W:W13:A27,GN27:black;"
+            "P:P2:B27,B29,B26:100k:2,A;"
+            "W:W14:C29,OUT:green"
+        },
+
+        // 17: Marshall Bluesbreaker Mk1 (Twin TL072 + 4-Diode Series-Paired Soft Clip)
+        {
+            "Marshall Bluesbreaker (4-Diode OD)",
+            "Bluesbreaker",
+            "Classic Mk1 Bluesbreaker transparent overdrive. Two cascaded TL072 gain stages with four series-paired 1N4148 soft-clipping diodes in the feedback loop for doubled JTM45-style dynamic headroom and sparkle.",
+            {"Gain", "Volume", "Tone", "Aux 4"},
+            {0.70f, 0.65f, 0.60f, 0.50f},
+            "R:R_v1:A4,VP4:10k;"
+            "R:R_v2:B4,GN4:10k;"
+            "C:C0:C4,GN5:10u;"
+            "W:W1:IN,A2:orange;"
+            "C:C1:B2,B6:10n;"
+            "R:R1:D6,D4:1M;"
+            "O:U1:E6,E8,E10:TL072;"
+            "R:R2:B8,B10:22k;"
+            "R:R3:C8,C7:10k;"
+            "C:C2:D7,GN7:100n;"
+            "R:R4:D10,D12:10k;"
+            "O:U2:E12,E14,E19:TL072;"
+            "R:R5:C14,C13:3.3k;"
+            "C:C3:D13,GN13:100n;"
+            "R:R6:A14,A15:10k;"
+            "P:P1:B15,B17,B19:100k:1,A;"
+            "W:W2:A17,A19:yellow;"
+            "W:W3:D14,F14:blue;"
+            "W:W4:D19,F19:blue;"
+            "D:D1:G14,G16:1N4148;"
+            "D:D2:H16,H19:1N4148;"
+            "D:D3:I19,I17:1N4148;"
+            "D:D4:J17,J14:1N4148;"
+            "C:C4:H14,G19:100p;"
+            "C:C5:C19,C21:100n;"
+            "R:R7:B21,B23:10k;"
+            "W:W5:E23,F23:blue;"
+            "P:P3:G23,G24,G25:25k:3,B;"
+            "C:C6:H24,GNB24:22n;"
+            "W:W6:D23,D26:yellow;"
+            "W:W7:A27,GN27:black;"
+            "P:P2:C27,C29,C26:100k:2,A;"
+            "W:W8:B29,OUT:green"
+        },
+
+        // 18: Blank Breadboard (Bypass Jumper)
         {
             "Blank Breadboard (Bypass Wire)",
             "Blank Board",

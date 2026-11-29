@@ -309,6 +309,41 @@ CompiledNetlist compileBreadboardNetlist(const std::string& dsl) {
             comp.type = CompType::OpAmp;
             comp.model = val_str.empty() ? "TL072" : trimUpper(val_str);
             net.components.push_back(std::move(comp));
+        } else if (type_str == "J" || type_str == "JFET") {
+            if (comp.strip_ids.size() < 3) continue;
+            comp.type = CompType::JFET;
+            comp.model = val_str.empty() ? "J201" : trimUpper(val_str);
+            net.components.push_back(std::move(comp));
+        } else if (type_str == "M" || type_str == "MOSFET") {
+            if (comp.strip_ids.size() < 3) continue;
+            comp.type = CompType::MOSFET;
+            comp.model = val_str.empty() ? "BS170" : trimUpper(val_str);
+            net.components.push_back(std::move(comp));
+        } else if (type_str == "V" || type_str == "OPTO" || type_str == "VACTROL") {
+            std::string mdl = val_str.empty() ? "VTL5C1" : trimUpper(val_str);
+            bool is_lfo = (mdl == "OPTO_LFO" || comp.strip_ids.size() == 2);
+            if (is_lfo) {
+                if (comp.strip_ids.size() < 2) continue;
+                mdl = "OPTO_LFO";
+            } else {
+                if (comp.strip_ids.size() < 4) continue;
+            }
+            comp.type = CompType::Vactrol;
+            comp.model = mdl;
+            comp.pot_index = 0;  // Default Rate = Pot 1
+            comp.pot_index2 = 2; // Default Depth = Pot 3
+            if (!extra.empty()) {
+                auto ep = split(extra, ',');
+                if (!ep.empty()) {
+                    int idx = parseSmallInt(trimRaw(ep[0]).c_str()) - 1;
+                    if (idx >= 0 && idx <= 3) comp.pot_index = idx;
+                }
+                if (ep.size() >= 2) {
+                    int idx2 = parseSmallInt(trimRaw(ep[1]).c_str()) - 1;
+                    if (idx2 >= 0 && idx2 <= 3) comp.pot_index2 = idx2;
+                }
+            }
+            net.components.push_back(std::move(comp));
         }
     }
 
@@ -370,6 +405,12 @@ CompiledNetlist compileBreadboardNetlist(const std::string& dsl) {
         };
         for (const auto& c : net.components) {
             if (c.type == CompType::Wire) continue;
+            if (c.type == CompType::Vactrol && c.nodes.size() >= 4) {
+                // LDR pins (0,1) are optically coupled but galvanically isolated from LED pins (2,3)
+                addEdge(c.nodes[0], c.nodes[1]);
+                addEdge(c.nodes[2], c.nodes[3]);
+                continue;
+            }
             for (size_t i = 0; i < c.nodes.size(); ++i) {
                 for (size_t j = i + 1; j < c.nodes.size(); ++j) {
                     addEdge(c.nodes[i], c.nodes[j]);

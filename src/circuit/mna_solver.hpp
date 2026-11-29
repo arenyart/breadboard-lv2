@@ -75,6 +75,54 @@ struct NLOpAmp {
     double vdiff_lu;
 };
 
+struct NLJFET {
+    int nd, ng, ns;   // original 1-based nodes (0 = GND)
+    int md, mg, ms;   // reduced 0-based nonlinear indices (-1 = GND)
+    JFETParams p;
+    double inv_nvt_g;
+    double vcrit_g;
+    double vgs_prev;
+    double vgd_prev;
+    double vgs_lu;
+    double vgd_lu;
+    double vds_lu;
+};
+
+struct NLMOSFET {
+    int nd, ng, ns;   // original 1-based nodes (0 = GND)
+    int md, mg, ms;   // reduced 0-based nonlinear indices (-1 = GND)
+    MOSFETParams p;
+    double inv_nvt_b;
+    double vcrit_b;
+    double vbd_prev;
+    double vgs_lu;
+    double vds_lu;
+    double vbd_lu;
+};
+
+struct NLVactrol {
+    int nr1, nr2;     // original 1-based LDR nodes (0 = GND)
+    int nla, nlc;     // original 1-based LED nodes (0 = GND, -1 if LFO mode)
+    int mr1, mr2;     // reduced 0-based LDR indices (-1 = GND)
+    int mla, mlc;     // reduced 0-based LED indices (-1 = GND or LFO mode)
+    VactrolParams p;
+    DiodeParams led_p;
+    double inv_nvt_led;
+    double vcrit_led;
+    double vled_prev;
+    double vled_lu;
+    int pot_rate;     // 0..3 for OPTO_LFO rate
+    int pot_depth;    // 0..3 for OPTO_LFO depth
+    double lfo_phase;
+    double light;     // 0..1 optical illumination state
+    double g_dark;
+    double g_on;
+    double g_ldr;
+    double g_ldr_lu;
+    double alpha_atk;
+    double alpha_rel;
+};
+
 // Simple 2nd-order Butterworth low-pass biquad for oversampling anti-aliasing
 struct BiquadLPF {
     double b0 = 1.0, b1 = 0.0, b2 = 0.0;
@@ -126,7 +174,8 @@ public:
         return v_sol_[static_cast<size_t>(node - 1)];
     }
     bool isLinearOnly() const {
-        return diodes_.empty() && bjts_.empty() && opamps_.empty();
+        return diodes_.empty() && bjts_.empty() && opamps_.empty() &&
+               jfets_.empty() && mosfets_.empty() && vactrols_.empty();
     }
     int lastIterations() const { return last_iters_; }
 
@@ -204,6 +253,9 @@ private:
     std::vector<NLDiode> diodes_;
     std::vector<NLBJT> bjts_;
     std::vector<NLOpAmp> opamps_;
+    std::vector<NLJFET> jfets_;
+    std::vector<NLMOSFET> mosfets_;
+    std::vector<NLVactrol> vactrols_;
 
     // Precomputed static conductance matrix (flattened N*N)
     std::array<double, kMaxSolverNodes * kMaxSolverNodes> G_static_{};
