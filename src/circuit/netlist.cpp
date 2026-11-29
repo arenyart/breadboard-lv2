@@ -344,6 +344,18 @@ CompiledNetlist compileBreadboardNetlist(const std::string& dsl) {
                 }
             }
             net.components.push_back(std::move(comp));
+        } else if (type_str == "X" || type_str == "JACK") {
+            if (comp.strip_ids.empty()) continue;
+            std::string role = trimUpper(val_str);
+            bool is_out = (role == "OUT" || role == "OUTPUT");
+            comp.type = CompType::Jack;
+            comp.model = is_out ? "OUT" : "IN";
+            // Pin 0 = Tip (Signal), optional Pin 1 = Sleeve (GND)
+            dsu.unite(comp.strip_ids[0], is_out ? kStripOUT : kStripIN);
+            if (comp.strip_ids.size() >= 2) {
+                dsu.unite(comp.strip_ids[1], kStripGND);
+            }
+            net.components.push_back(std::move(comp));
         }
     }
 
@@ -374,7 +386,7 @@ CompiledNetlist compileBreadboardNetlist(const std::string& dsl) {
     net.out_node = assignNode(kStripOUT);
 
     for (auto& comp : net.components) {
-        if (comp.type == CompType::Wire) continue;
+        if (comp.type == CompType::Wire || comp.type == CompType::Jack) continue;
         comp.nodes.clear();
         for (int sid : comp.strip_ids) {
             int nid = assignNode(sid);
@@ -404,7 +416,7 @@ CompiledNetlist compileBreadboardNetlist(const std::string& dsl) {
             }
         };
         for (const auto& c : net.components) {
-            if (c.type == CompType::Wire) continue;
+            if (c.type == CompType::Wire || c.type == CompType::Jack) continue;
             if (c.type == CompType::Vactrol && c.nodes.size() >= 4) {
                 // LDR pins (0,1) are optically coupled but galvanically isolated from LED pins (2,3)
                 addEdge(c.nodes[0], c.nodes[1]);

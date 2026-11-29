@@ -147,6 +147,35 @@ static void testBasicPhysics() {
         CHECK(open.status == CircuitStatus::OpenPath, "Open path must be detected");
         std::printf("  Safety checks: ShortedRail & OpenPath detected OK\n");
     }
+
+    // 1e. On-board Audio Jack components (X:ID:Tip,Sleeve:IN|OUT)
+    {
+        // Place IN and OUT jacks directly in the middle of the breadboard (cols 5 & 12)
+        auto net = compileBreadboardNetlist(
+            "X:IN1:A5,GN5:IN;R:R1:B5,B12:10k;R:R2:C12,GN12:10k;X:OUT1:A12,GN12:OUT");
+        CHECK(net.status == CircuitStatus::Ok, "On-board jack divider failed: %s", net.error_msg.c_str());
+        MNASolver s;
+        CHECK(s.compile(net, 48000.0, 2, 9.0, {0.5, 0.5, 0.5, 0.5}), "On-board jack solver init failed");
+        auto m = measureSine(s, 400.0, 1.0, 9.0, {0.5, 0.5, 0.5, 0.5});
+        double expected = 10.0 / 22.2;
+        CHECK(std::fabs(m.fund_amp - expected) < 0.01,
+              "On-board jack divider gain mismatch: got %.4f, expected %.4f", m.fund_amp, expected);
+
+        // Tip & Sleeve shorted on the same vertical strip -> Input shorted to GND (OpenPath)
+        auto tip_short = compileBreadboardNetlist("X:IN1:A5,B5:IN;W:W1:C5,C10:blue;X:OUT1:A10,GN10:OUT");
+        CHECK(tip_short.status == CircuitStatus::OpenPath, "Tip-to-Sleeve short must report OpenPath");
+
+        // Sleeve plugged into +9V rail -> ShortedRail
+        auto slv_vcc = compileBreadboardNetlist("X:IN1:A5,VP5:IN;W:W1:C5,C10:blue;X:OUT1:A10,GN10:OUT");
+        CHECK(slv_vcc.status == CircuitStatus::ShortedRail, "Jack sleeve on +9V must report ShortedRail");
+
+        // Missing OUT jack -> OpenPath
+        auto no_out = compileBreadboardNetlist("X:IN1:A5,GN5:IN;R:R1:B5,B10:10k");
+        CHECK(no_out.status == CircuitStatus::OpenPath, "Missing OUT jack must report OpenPath");
+
+        std::printf("  On-board Jacks (X): mid-board divider gain=%.4f (expect %.4f), Tip-Gnd/Slv-VCC/Missing checks OK\n",
+                    m.fund_amp, expected);
+    }
 }
 
 static void testAllPresets() {

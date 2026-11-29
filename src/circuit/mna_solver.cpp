@@ -97,6 +97,7 @@ bool MNASolver::compile(const CompiledNetlist& net,
     for (const auto& c : net.components) {
         switch (c.type) {
             case CompType::Wire:
+            case CompType::Jack:
                 break;
             case CompType::Resistor: {
                 int n1 = c.nodes[0], n2 = c.nodes[1];

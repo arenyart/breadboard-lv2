@@ -233,7 +233,7 @@
 .bb-pedal{{{cns}}} .bb-tool-group {
   display: flex;
   align-items: center;
-  gap: 2.5px;
+  gap: 2px;
 }
 
 .bb-pedal{{{cns}}} .bb-tool {
@@ -241,8 +241,8 @@
   color: #cbd5e1;
   border: 1px solid #333b4d;
   border-radius: 4px;
-  padding: 3px 5.5px;
-  font-size: 9.5px;
+  padding: 3px 4.5px;
+  font-size: 9px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.1s;

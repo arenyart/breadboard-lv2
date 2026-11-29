@@ -18,7 +18,8 @@ enum class CompType : uint8_t {
     OpAmp,
     JFET,
     MOSFET,
-    Vactrol
+    Vactrol,
+    Jack
 };
 
 enum class PotTaper : uint8_t {

@@ -116,9 +116,20 @@ def render_pedal_image(w, h):
             fill_rect(hx - hole_sz, hy - hole_sz, hx + hole_sz, hy + hole_sz, 59, 66, 82)
 
     # Illustrative Fuzz components on breadboard
-    # Orange jumper wires & green output wire
-    fill_rect(int(w * 0.02), mid_y - 3, bx0 + int((bx1 - bx0) * 0.12), mid_y + 2, 249, 115, 22)
-    fill_rect(bx1 - int((bx1 - bx0) * 0.12), mid_y - 3, int(w * 0.98), mid_y + 2, 34, 197, 94)
+    # On-board IN jack (col 1) and OUT jack (col 30) modules with orange/green wires
+    in_jx = bx0 + int((bx1 - bx0) * 0.04)
+    out_jx = bx0 + int((bx1 - bx0) * 0.96)
+    jy = by0 + int((by1 - by0) * 0.19)
+    jw = max(4, int(w * 0.018))
+    jh = max(3, int(h * 0.028))
+    fill_rect(in_jx - jw, jy - jh, in_jx + jw, jy + jh, 30, 41, 59)
+    fill_rect(in_jx - jw, jy - jh, in_jx + jw, jy - jh + 1, 249, 115, 22)
+    fill_circle(in_jx - jw // 3, jy, max(2, jh // 2), 148, 163, 184)
+    fill_rect(in_jx, jy + jh, bx0 + int((bx1 - bx0) * 0.12), jy + jh + max(2, h // 90), 249, 115, 22)
+    fill_rect(out_jx - jw, jy - jh, out_jx + jw, jy + jh, 30, 41, 59)
+    fill_rect(out_jx - jw, jy - jh, out_jx + jw, jy - jh + 1, 34, 197, 94)
+    fill_circle(out_jx - jw // 3, jy, max(2, jh // 2), 148, 163, 184)
+    fill_rect(bx1 - int((bx1 - bx0) * 0.14), jy + jh, out_jx, jy + jh + max(2, h // 90), 34, 197, 94)
     # Resistors (tan body with bands)
     for rx in (0.24, 0.44, 0.64):
         x = bx0 + int((bx1 - bx0) * rx)

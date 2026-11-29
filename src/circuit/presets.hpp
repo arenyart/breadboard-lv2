@@ -24,7 +24,8 @@ inline const BreadboardPreset* getPresets() {
             "Minimalist single-transistor silicon fuzz with collector-to-base feedback diode. Thick, gated square-wave sustain.",
             {"Drive", "Volume", "Aux 3", "Aux 4"},
             {0.85f, 0.55f, 0.50f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "W:W2:A3,GN3:black;"
             "P:P1:B3,B4,B2:50k:1,A;"
             "C:C1:C4,C9:4.7u;"
@@ -35,7 +36,8 @@ inline const BreadboardPreset* getPresets() {
             "C:C2:C11,C18:100n;"
             "W:W4:A19,GN19:black;"
             "P:P2:D19,D21,D18:100k:2,A;"
-            "W:W5:C21,OUT:green"
+            "W:W5:C21,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 1: Silicon Fuzz Face
@@ -45,7 +47,8 @@ inline const BreadboardPreset* getPresets() {
             "Classic 2-transistor direct-coupled NPN silicon Fuzz Face with reverse-log Fuzz emitter bypass and Bias control.",
             {"Fuzz", "Volume", "Bias", "Aux 4"},
             {0.85f, 0.55f, 0.50f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B6:2.2u;"
             "Q:Q1:E8,E6,E7:BC108;"
             "W:W2:A7,GN7:black;"
@@ -63,7 +66,8 @@ inline const BreadboardPreset* getPresets() {
             "C:C3:C14,C22:22n;"
             "W:W7:A23,GN23:black;"
             "P:P2:D23,D25,D22:100k:2,A;"
-            "W:W8:C25,OUT:green"
+            "W:W8:C25,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 2: Germanium Fuzz Face
@@ -73,7 +77,8 @@ inline const BreadboardPreset* getPresets() {
             "Warm vintage 2-transistor PNP Germanium Fuzz Face with soft Ge knees and realistic collector-base leakage. Cleans up smoothly with Input Trim.",
             {"Fuzz", "Volume", "Bias", "Aux 4"},
             {0.85f, 0.60f, 0.50f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B6:2.2u;"
             "Q:Q1:E8,E6,E7:AC128;"
             "W:W2:A7,VP7:red;"
@@ -91,7 +96,8 @@ inline const BreadboardPreset* getPresets() {
             "C:C3:C14,C22:47n;"
             "W:W7:A23,GN23:black;"
             "P:P2:D23,D25,D22:100k:2,A;"
-            "W:W8:C25,OUT:green"
+            "W:W8:C25,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 3: Electra Distortion
@@ -101,7 +107,8 @@ inline const BreadboardPreset* getPresets() {
             "Classic 2N3904 single-transistor overdrive feeding asymmetric 1N4148 + 1N34A clipping diodes and passive tone stack.",
             {"Drive", "Volume", "Tone", "Aux 4"},
             {0.75f, 0.65f, 0.60f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B7:100n;"
             "Q:Q1:E9,E7,E8:2N3904;"
             "R:R1:C9,C7:2.2M;"
@@ -122,7 +129,8 @@ inline const BreadboardPreset* getPresets() {
             "W:W8:D21,D25:yellow;"
             "W:W9:A26,GN26:black;"
             "P:P2:C26,C28,C25:100k:2,A;"
-            "W:W10:B28,OUT:green"
+            "W:W10:B28,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 4: LPB-1 Linear Power Booster
@@ -132,7 +140,8 @@ inline const BreadboardPreset* getPresets() {
             "Electro-Harmonix style single-transistor common-emitter booster. Adds up to +25 dB of punchy analog grit.",
             {"Boost", "Aux 2", "Aux 3", "Aux 4"},
             {0.65f, 0.50f, 0.50f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B7:100n;"
             "R:R1:A7,VP7:430k;"
             "R:R2:D7,GN7:43k;"
@@ -142,7 +151,8 @@ inline const BreadboardPreset* getPresets() {
             "C:C2:C9,C18:100n;"
             "W:W2:A19,GN19:black;"
             "P:P1:D19,D21,D18:100k:1,A;"
-            "W:W3:C21,OUT:green"
+            "W:W3:C21,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 5: Op-Amp Soft Clipper (Tube Screamer style)
@@ -155,7 +165,8 @@ inline const BreadboardPreset* getPresets() {
             "R:R1:A4,VP4:10k;"
             "R:R2:B4,GN4:10k;"
             "C:C0:C4,GN5:10u;"
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B8:100n;"
             "R:R3:D8,D4:470k;"
             "O:U1:E8,E12,E15:TL072;"
@@ -175,7 +186,8 @@ inline const BreadboardPreset* getPresets() {
             "W:W6:D23,D26:yellow;"
             "W:W7:A27,GN27:black;"
             "P:P2:C27,C29,C26:100k:2,A;"
-            "W:W8:B29,OUT:green"
+            "W:W8:B29,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 6: ProCo RAT Distortion (LM308 + Dual-Leg Gain + 1N914 Hard Clip + Classic Filter)
@@ -188,7 +200,8 @@ inline const BreadboardPreset* getPresets() {
             "R:R1:A4,VP4:100k;"
             "R:R2:B4,GN4:100k;"
             "C:C0:C4,GN5:4.7u;"
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "R:R8:B2,B5:1k;"
             "C:C1:C5,C7:22n;"
             "R:R3:D7,D4:1M;"
@@ -214,7 +227,8 @@ inline const BreadboardPreset* getPresets() {
             "W:W7:G24,E26:yellow;"
             "W:W8:A27,GN27:black;"
             "P:P2:C27,C29,C26:100k:2,A;"
-            "W:W9:B29,OUT:green"
+            "W:W9:B29,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 7: Big Muff Pi (3-Stage Sustaining Fuzz + Iconic Mid-Scoop Tone Stack)
@@ -224,7 +238,8 @@ inline const BreadboardPreset* getPresets() {
             "Wall-of-sound violin-sustain 2N5088 Muff fuzz with feedback diode clipping, iconic passive mid-scoop Tone stack (39k/3.9nF vs 22k/10nF), and recovery stage.",
             {"Sustain", "Volume", "Tone", "Aux 4"},
             {0.80f, 0.65f, 0.55f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B4:100n;"
             "W:W2:A5,GN5:black;"
             "P:P1:B5,B6,B4:100k:1,A;"
@@ -261,7 +276,8 @@ inline const BreadboardPreset* getPresets() {
             "C:C9:C25,C27:100n;"
             "W:W5:A28,GN28:black;"
             "P:P2:D28,D29,D27:100k:2,A;"
-            "W:W6:C29,OUT:green"
+            "W:W6:C29,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 8: Crybaby Inductor Wah (500mH Active RLC Miller-Sweep Wah)
@@ -271,7 +287,8 @@ inline const BreadboardPreset* getPresets() {
             "Authentic active inductor wah using a 500mH coil and Miller-effect sweep capacitor. Map Pot 1 (Wah) to an expression pedal or MIDI CC in MODEP, or dial in a cocked-wah tone!",
             {"Wah", "Volume", "Q Res", "Aux 4"},
             {0.55f, 0.75f, 0.70f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "R:R1:B2,B5:22k;"
             "C:C1:C5,C8:10n;"
             "Q:Q1:E10,E8,E9:2N3904;"
@@ -299,7 +316,8 @@ inline const BreadboardPreset* getPresets() {
             "C:C4:B14,B23:220n;"
             "W:W11:A24,GN24:black;"
             "P:P2:D24,D26,D23:100k:2,A;"
-            "W:W12:C26,OUT:green"
+            "W:W12:C26,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 9: Green Ringer Octave-Up (Phase Splitter + Full-Wave 1N34A Frequency Doubler)
@@ -309,7 +327,8 @@ inline const BreadboardPreset* getPresets() {
             "Classic Dan Armstrong analog octave-up doubler: 2N5088 phase splitter feeding a full-wave 1N34A Germanium rectifier with clean/octave Mix. Play high up the neck with neck pickup!",
             {"Drive", "Volume", "Oct Mix", "Aux 4"},
             {0.80f, 0.70f, 0.85f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "W:W2:A3,GN3:black;"
             "P:P1:B3,B4,B2:50k:1,A;"
             "C:C1:C4,C6:100n;"
@@ -342,7 +361,8 @@ inline const BreadboardPreset* getPresets() {
             "W:W7:B23,B26:yellow;"
             "W:W8:A27,GN27:black;"
             "P:P2:C27,C29,C26:100k:2,A;"
-            "W:W9:B29,OUT:green"
+            "W:W9:B29,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 10: Dallas Rangemaster Treble Booster (AC128 PNP Germanium)
@@ -352,7 +372,8 @@ inline const BreadboardPreset* getPresets() {
             "Iconic 1960s PNP Germanium Treble Booster with continuous Range control (CCW = classic bright 4.7nF treble bite, CW = fat full-range Ge boost).",
             {"Boost", "Aux 2", "Range", "Aux 4"},
             {0.75f, 0.50f, 0.15f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B8:4.7n;"
             "C:C2:C2,C4:47n;"
             "P:P3:D4,D5,D8:50k:3,B;"
@@ -366,7 +387,8 @@ inline const BreadboardPreset* getPresets() {
             "C:C4:C10,C18:10n;"
             "W:W3:A19,GN19:black;"
             "P:P1:D19,D21,D18:100k:1,A;"
-            "W:W4:C21,OUT:green"
+            "W:W4:C21,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 11: 3-Band Amp Tone Stack + Preamp (Bass / Mid / Treble / Level)
@@ -376,7 +398,8 @@ inline const BreadboardPreset* getPresets() {
             "Classic Fender/Marshall passive Bass-Mid-Treble tone stack with TL072 recovery preamp using all 4 knobs. Great for sculpting pedals or building an amp-in-a-box!",
             {"Bass", "Mid", "Treble", "Level"},
             {0.55f, 0.50f, 0.60f, 0.65f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "R:R3:B2,B6:33k;"
             "C:C1:C2,C12:470p;"
             "C:C2:C6,C9:22n;"
@@ -400,7 +423,8 @@ inline const BreadboardPreset* getPresets() {
             "C:C6:C24,C26:1u;"
             "W:W6:A27,GN27:black;"
             "P:P4:D27,D29,D26:100k:4,A;"
-            "W:W7:C29,OUT:green"
+            "W:W7:C29,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 12: Fetzer Valve / 2-Stage JFET Overdrive (J201 + 2N5457)
@@ -410,7 +434,8 @@ inline const BreadboardPreset* getPresets() {
             "Warm 2-stage Tweed/Blackface-inspired JFET overdrive using J201 and 2N5457 transistors. Quadratic channel saturation and gate-junction grid compression yield lush tube-like 2nd-harmonic crunch.",
             {"Drive", "Volume", "Tone", "Aux 4"},
             {0.75f, 0.65f, 0.60f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B6:100n;"
             "R:R1:A6,GN6:1M;"
             "J:J1:E8,E6,E7:J201;"
@@ -434,7 +459,8 @@ inline const BreadboardPreset* getPresets() {
             "W:W4:D23,D26:yellow;"
             "W:W5:A27,GN27:black;"
             "P:P2:C27,C29,C26:100k:2,A;"
-            "W:W6:B29,OUT:green"
+            "W:W6:B29,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 13: MOSFET Boost & Asymmetric Overdrive (BS170 SHO / OCD Style)
@@ -444,7 +470,8 @@ inline const BreadboardPreset* getPresets() {
             "High-impedance 5M-ohm BS170 MOSFET boost inspired by the Z.Vex SHO with Crackle/Gain source bypass plus a blendable diode-wired BS170 asymmetric MOSFET clipper (Bite).",
             {"Crackle", "Volume", "Bite", "Aux 4"},
             {0.75f, 0.55f, 0.65f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B6:100n;"
             "R:R1:A6,VP6:10M;"
             "R:R2:D6,GN6:10M;"
@@ -463,7 +490,8 @@ inline const BreadboardPreset* getPresets() {
             "W:W6:D17,D24:yellow;"
             "W:W7:A25,GN25:black;"
             "P:P2:C25,C27,C24:100k:2,A;"
-            "W:W8:B27,OUT:green"
+            "W:W8:B27,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 14: Optical Vactrol Tremolo (J201 + OPTO_LFO + 2N5088)
@@ -473,7 +501,8 @@ inline const BreadboardPreset* getPresets() {
             "Classic Blackface/Demeter-style optical tremolo. A J201 high-Z preamp feeds an LFO-driven CdS Vactrol shunt cell with authentic asymmetric phosphor decay and 2N5088 makeup gain.",
             {"Rate", "Volume", "Depth", "Aux 4"},
             {0.45f, 0.70f, 0.85f, 0.50f},
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B6:100n;"
             "R:R1:A6,GN6:1M;"
             "J:J1:E8,E6,E7:J201;"
@@ -491,7 +520,8 @@ inline const BreadboardPreset* getPresets() {
             "C:C4:C21,C25:100n;"
             "W:W2:A26,GN26:black;"
             "P:P2:D26,D28,D25:100k:2,A;"
-            "W:W3:C28,OUT:green"
+            "W:W3:C28,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 15: Optical Feedback Compressor (4-Pin VTL5C1 + TL072)
@@ -504,7 +534,8 @@ inline const BreadboardPreset* getPresets() {
             "R:R_v1:A4,VP4:10k;"
             "R:R_v2:B4,GN4:10k;"
             "C:C0:C4,GN5:10u;"
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B6:100n;"
             "R:R1:C6,C8:15k;"
             "W:W2:E8,F8:blue;"
@@ -517,7 +548,8 @@ inline const BreadboardPreset* getPresets() {
             "C:C4:D17,D25:1u;"
             "W:W3:A26,GN26:black;"
             "P:P2:C26,C28,C25:100k:2,A;"
-            "W:W4:B28,OUT:green;"
+            "W:W4:B28,B30:green;"
+            "X:OUT1:A30,GN30:OUT;"
             "W:W5:E17,F17:yellow;"
             "C:C5:G17,G19:2.2u;"
             "W:W6:J20,GNB20:black;"
@@ -538,7 +570,8 @@ inline const BreadboardPreset* getPresets() {
             "R:R_v2:B4,GN4:10k;"
             "C:C0:C4,GN5:10u;"
             "W:W_vr:E4,F4:red;"
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B7:100n;"
             "R:R1:D7,D4:100k;"
             "O:U1:E7,E10,E12:TL072;"
@@ -572,7 +605,8 @@ inline const BreadboardPreset* getPresets() {
             "C:C6:H27,GNB27:18n;"
             "W:W13:A27,GN27:black;"
             "P:P2:B27,B29,B26:100k:2,A;"
-            "W:W14:C29,OUT:green"
+            "W:W14:C29,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 17: Marshall Bluesbreaker Mk1 (Twin TL072 + 4-Diode Series-Paired Soft Clip)
@@ -585,7 +619,8 @@ inline const BreadboardPreset* getPresets() {
             "R:R_v1:A4,VP4:10k;"
             "R:R_v2:B4,GN4:10k;"
             "C:C0:C4,GN5:10u;"
-            "W:W1:IN,A2:orange;"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,A2:orange;"
             "C:C1:B2,B6:10n;"
             "R:R1:D6,D4:1M;"
             "O:U1:E6,E8,E10:TL072;"
@@ -614,7 +649,8 @@ inline const BreadboardPreset* getPresets() {
             "W:W6:D23,D26:yellow;"
             "W:W7:A27,GN27:black;"
             "P:P2:C27,C29,C26:100k:2,A;"
-            "W:W8:B29,OUT:green"
+            "W:W8:B29,B30:green;"
+            "X:OUT1:A30,GN30:OUT"
         },
 
         // 18: Blank Breadboard (Bypass Jumper)
@@ -624,8 +660,9 @@ inline const BreadboardPreset* getPresets() {
             "Clean IN-to-OUT jumper wire on an empty breadboard. Ready to prototype your own guitar effect from scratch!",
             {"Pot 1", "Pot 2", "Pot 3", "Pot 4"},
             {0.50f, 0.50f, 0.50f, 0.50f},
-            "W:W1:IN,A2:orange;"
-            "W:W2:B2,OUT:green"
+            "X:IN1:A1,GN1:IN;"
+            "W:W1:B1,B30:orange;"
+            "X:OUT1:A30,GN30:OUT"
         }
     };
     return kPresets;
