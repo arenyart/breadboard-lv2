@@ -247,6 +247,31 @@ static void testAllPresets() {
                     m_brt.rms, m_drk.rms);
         CHECK(m_dist.thd_pct > m_clean.thd_pct + 20.0, "RAT Distortion pot should strongly increase hard-clip THD");
         CHECK(m_brt.rms > m_drk.rms * 2.5, "RAT Filter pot (CW) should strongly attenuate 3kHz treble");
+
+        // Regression: verify zero rail-saturation NR ping-pong glitches on guitar transients
+        int rat_glitches = 0, rat_nonconv = 0;
+        for (int os : {1, 2}) {
+            for (double dist : {0.35, 0.75, 0.95}) {
+                std::array<double, 4> rp = {dist, 0.70, 0.35, 0.50};
+                MNASolver sr;
+                sr.compile(net, 48000.0, os, 9.0, rp);
+                double p1 = 0.0, p2 = 0.0;
+                for (int i = 0; i < 4800; ++i) {
+                    double t = i / 48000.0;
+                    double env = std::exp(-t * 4.0);
+                    double x = 0.25 * env * (std::sin(2.0 * M_PI * 110.0 * t) + 0.5 * std::sin(2.0 * M_PI * 220.0 * t));
+                    double y = sr.processSample(x, 9.0, rp);
+                    if (sr.lastIterations() >= 20) ++rat_nonconv;
+                    if (i > 100) {
+                        double d1 = p1 - p2, d2 = y - p1;
+                        if (d1 * d2 < 0.0 && std::fabs(d1) > 0.05 && std::fabs(d2) > 0.05) ++rat_glitches;
+                    }
+                    p2 = p1; p1 = y;
+                }
+            }
+        }
+        std::printf("  ProCo RAT transient stability (1x/2x OS): glitches=%d, nonconv=%d\n", rat_glitches, rat_nonconv);
+        CHECK(rat_glitches == 0 && rat_nonconv == 0, "RAT must have zero op-amp rail-saturation glitches");
     }
 
     // Verify Big Muff Tone Stack tilt (Bass vs Treble)

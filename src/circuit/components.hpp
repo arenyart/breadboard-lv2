@@ -211,6 +211,31 @@ inline double pnjlim(double vnew, double vold, double nvt, double vcrit) {
     return vnew;
 }
 
+// Scale-aware Newton-Raphson limiter for steep tanh(vdiff / vk) op-amp saturation.
+// Prevents 2-cycle rail-to-rail ping-pong when crossing the narrow active region.
+inline double opampLim(double vdiff, double vdiff_prev, double vk) {
+    const double x = vdiff / vk;
+    const double x_old = vdiff_prev / vk;
+
+    // 1. Any sign flip overshooting past the knee -> damp cleanly inside the active region
+    if (x * x_old < 0.0 && std::fabs(x) > 1.5) {
+        return (x > 0.0 ? 0.5 : -0.5) * vk;
+    }
+    // 2. Exiting deep saturation toward the active region -> land gently on the knee
+    if (std::fabs(x_old) > 3.5 && std::fabs(x) < 1.5) {
+        return (x_old > 0.0 ? 1.5 : -1.5) * vk;
+    }
+    // 3. Leaving the active region -> step onto the knee first before jumping deep into a rail
+    if (std::fabs(x_old) <= 2.4 && std::fabs(x) > 3.0) {
+        return (x > 0.0 ? 2.6 : -2.6) * vk;
+    }
+    // 4. Large move within the same rail
+    const double dv = vdiff - vdiff_prev;
+    if (dv > 0.5) return vdiff_prev + 0.5;
+    if (dv < -0.5) return vdiff_prev - 0.5;
+    return vdiff;
+}
+
 // Fast inline IEEE-754 double-precision exp(x) for x in [-700, 700]
 // Relative error < 6e-9 across the entire Shockley diode domain with zero libm calls.
 inline double fastExp(double x) {

@@ -1027,22 +1027,22 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
             for (auto& op : opamps_) {
                 double vp = (op.np > 0) ? v_sol_[static_cast<size_t>(op.np - 1)] : 0.0;
                 double vm = (op.nm > 0) ? v_sol_[static_cast<size_t>(op.nm - 1)] : 0.0;
-                double vdiff = vp - vm;
-                if (iter > 0) {
-                    double dv = vdiff - op.vdiff_prev;
-                    if (dv > 0.25) vdiff = op.vdiff_prev + 0.25;
-                    else if (dv < -0.25) vdiff = op.vdiff_prev - 0.25;
-                }
-                op.vdiff_prev = vdiff;
-
                 double vh = std::min(op.p.Vheadroom, vcc_step * 0.20);
                 double vmin = vh;
                 double vmax = std::max(vmin + 0.5, vcc_step - vh);
                 double vmid = 0.5 * (vmin + vmax);
                 double vswing = 0.5 * (vmax - vmin);
-                double x = (op.p.Aol * vdiff) / vswing;
+                double vk = vswing / op.p.Aol;
+
+                double vdiff = vp - vm;
+                if (iter > 0) {
+                    vdiff = opampLim(vdiff, op.vdiff_prev, vk);
+                }
+                op.vdiff_prev = vdiff;
+
+                double x = vdiff / vk;
                 double th = fastTanh(x);
-                double sech2 = std::max(1.0 - th * th, 1e-5);
+                double sech2 = std::max(1.0 - th * th, 1e-6);
                 double vtarget = vmid + vswing * th;
                 double a_eff = op.p.Aol * sech2;
 
@@ -1374,7 +1374,7 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
                 }
             }
 
-            constexpr int kMaxNR = 14;
+            constexpr int kMaxNR = 20;
             for (int nr = 0; nr < kMaxNR; ++nr) {
                 std::memcpy(LU_cache_.data(), S_schur_.data(), static_cast<size_t>(M * M) * sizeof(double));
                 std::memcpy(b_work_.data(), b_red, static_cast<size_t>(M) * sizeof(double));
@@ -1465,23 +1465,23 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
                 for (auto& op : opamps_) {
                     double vp = (op.mp >= 0) ? v_nl[op.mp] : 0.0;
                     double vm = (op.mm >= 0) ? v_nl[op.mm] : 0.0;
-                    double vdiff = vp - vm;
-                    if (nr > 0) {
-                        double dv = vdiff - op.vdiff_prev;
-                        if (dv > 0.25) vdiff = op.vdiff_prev + 0.25;
-                        else if (dv < -0.25) vdiff = op.vdiff_prev - 0.25;
-                    }
-                    op.vdiff_prev = vdiff;
-                    op.vdiff_lu = vdiff;
-
                     double vh = std::min(op.p.Vheadroom, vcc_volts * 0.20);
                     double vmin = vh;
                     double vmax = std::max(vmin + 0.5, vcc_volts - vh);
                     double vmid = 0.5 * (vmin + vmax);
                     double vswing = 0.5 * (vmax - vmin);
-                    double x = (op.p.Aol * vdiff) / vswing;
+                    double vk = vswing / op.p.Aol;
+
+                    double vdiff = vp - vm;
+                    if (nr > 0) {
+                        vdiff = opampLim(vdiff, op.vdiff_prev, vk);
+                    }
+                    op.vdiff_prev = vdiff;
+                    op.vdiff_lu = vdiff;
+
+                    double x = vdiff / vk;
                     double th = fastTanh(x);
-                    double sech2 = std::max(1.0 - th * th, 1e-5);
+                    double sech2 = std::max(1.0 - th * th, 1e-6);
                     double vtarget = vmid + vswing * th;
                     double a_eff = op.p.Aol * sech2;
 
