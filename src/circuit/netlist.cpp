@@ -182,12 +182,13 @@ int parseBreadboardHole(const std::string& raw) {
         return -1;
     }
 
-    // Main breadboard matrix: A1..E30 (top strips), F1..J30 (bottom strips)
+    // Main breadboard matrix (horizontal layout, A at bottom -> J at top):
+    // A1..E30 (bottom strips), F1..J30 (top strips)
     char row = h[0];
     if (row >= 'A' && row <= 'J' && h.size() >= 2) {
         int col = parseSmallInt(h.c_str() + 1);
         if (col < 1 || col > 30) return -1;
-        if (row <= 'E') return kTopStripBase + (col - 1);
+        if (row >= 'F') return kTopStripBase + (col - 1);
         return kBotStripBase + (col - 1);
     }
 

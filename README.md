@@ -1,8 +1,8 @@
 # Analog Breadboard LV2 (MODEP / MOD Audio Compatible)
 
-![Screenshot of the plugin in MODEP](Screenshot.png)
-
 By **Andrew Enyart** · [github.com/arenyart/breadboard-lv2](https://github.com/arenyart/breadboard-lv2)
+
+![Screenshot of the plugin in MODEP](Screenshot.png)
 
 An interactive **solderless electronics breadboard** LV2 audio plugin with a real-time **SPICE / Modified Nodal Analysis (MNA)** analog circuit simulator and custom **MODEP (`mod-ui`)** interactive workbench GUI.
 
@@ -143,11 +143,11 @@ make test
 
 The breadboard circuit is serialized as a compact, quote-free ASCII string (`;`-delimited) passed via LV2 `patch:Set` (`https://github.com/breadboard-lv2/breadboard#circuit`):
 
-- **Holes**: Top rows `A1..E30` (columns tied vertically), Bottom rows `F1..J30`, Power rails `VP1..VP30`/`VPB1..VPB30` (`+VCC`), `GN1..GN30`/`GNB1..GNB30` (`GND`).
+- **Holes** (physical horizontal breadboard, `A` at bottom → `J` at top): Bottom rows `A1..E30` (columns tied vertically), Top rows `F1..J30`, Power rails `VP1..VP30`/`VPB1..VPB30` (`+VCC`), `GN1..GN30`/`GNB1..GNB30` (`GND`).
 - **Entries**: `TYPE:ID:PINS:VALUE[:EXTRA]`
-  - Wire: `W:W1:B1,A2:orange`
-  - Audio Jack (`Tip,Sleeve`, `IN` or `OUT`): `X:IN1:A1,GN1:IN` / `X:OUT1:A30,GN30:OUT` (legacy off-board `IN`/`OUT` hole references remain supported for backward compatibility)
-  - Resistor: `R:R1:A11,VP11:10k`
+  - Wire: `W:W1:I1,J2:orange`
+  - Audio Jack (`Tip,Sleeve`, `IN` or `OUT`): `X:IN1:J1,GN1:IN` / `X:OUT1:J30,GN30:OUT` (legacy off-board `IN`/`OUT` hole references remain supported for backward compatibility)
+  - Resistor: `R:R1:J11,VP11:10k`
   - Capacitor: `C:C1:C4,C9:4.7u`
   - Inductor: `L:L1:D4,D8:100m`
   - Diode (`Anode,Cathode`): `D:D1:B11,B9:1N914`
