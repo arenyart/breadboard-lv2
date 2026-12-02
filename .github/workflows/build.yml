@@ -1,0 +1,89 @@
+name: Build Multi-Platform LV2 Bundles
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  linux-and-pi-and-win64:
+    name: Linux, Raspberry Pi (aarch64/armhf) & Windows (x64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchains & test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config liblilv-dev lv2-dev \
+            g++-aarch64-linux-gnu g++-arm-linux-gnueabihf \
+            g++-mingw-w64-x86-64
+
+      - name: Run physics & LV2 host tests
+        run: make test
+
+      - name: Build Linux x86_64, Raspberry Pi aarch64/armhf, and Windows x64 bundles
+        run: |
+          make linux aarch64 armhf win64
+
+      - name: Package platform bundles
+        run: |
+          mkdir -p dist
+          (cd build/linux-x86_64 && zip -rq ../../dist/breadboard-lv2-linux-x86_64.zip breadboard.lv2)
+          (cd build/aarch64      && zip -rq ../../dist/breadboard-lv2-rpi-aarch64.zip breadboard.lv2)
+          (cd build/armhf        && zip -rq ../../dist/breadboard-lv2-rpi-armhf.zip breadboard.lv2)
+          (cd build/win64        && zip -rq ../../dist/breadboard-lv2-windows-x64.zip breadboard.lv2)
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: breadboard-lv2-linux-pi-windows
+          path: dist/*.zip
+
+  macos-universal:
+    name: macOS Universal (Apple Silicon arm64 + Intel x86_64)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run circuit physics tests on macOS
+        run: make test-circuit
+
+      - name: Build Universal macOS LV2 bundle
+        run: |
+          make macos
+          lipo -info build/macos/breadboard.lv2/breadboard.dylib
+          nm -gU build/macos/breadboard.lv2/breadboard.dylib | grep lv2_descriptor
+
+      - name: Package macOS Universal bundle
+        run: |
+          mkdir -p dist
+          (cd build/macos && zip -rq ../../dist/breadboard-lv2-macos-universal.zip breadboard.lv2)
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: breadboard-lv2-macos-universal
+          path: dist/breadboard-lv2-macos-universal.zip
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ linux-and-pi-and-win64, macos-universal ]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.zip

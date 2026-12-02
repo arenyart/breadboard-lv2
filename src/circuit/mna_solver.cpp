@@ -52,12 +52,17 @@ bool MNASolver::compile(const CompiledNetlist& net,
     pots_.clear();
     caps_.clear();
     inds_.clear();
+    switches_.clear();
+    delays_.clear();
+    xfmrs_.clear();
     diodes_.clear();
     bjts_.clear();
     opamps_.clear();
     jfets_.clear();
     mosfets_.clear();
     vactrols_.clear();
+    otas_.clear();
+    tubes_.clear();
 
     v_sol_.fill(0.0);
     v_next_.fill(0.0);
@@ -202,6 +207,81 @@ bool MNASolver::compile(const CompiledNetlist& net,
                 }
                 break;
             }
+            case CompType::Switch: {
+                int nc = c.nodes[0], na = c.nodes[1], nb = c.nodes[2];
+                switches_.push_back({nc, na, nb, (c.model == "B"), c.pot_index});
+                break;
+            }
+            case CompType::Delay: {
+                int nin = c.nodes[0], nout = c.nodes[1];
+                if (nout > 0) {
+                    const DelayParams& dp = lookupDelay(c.model);
+                    double sr_sub = sample_rate_ * static_cast<double>(oversample_);
+                    int buf_len = std::max(64, static_cast<int>(std::ceil((dp.max_ms * 0.001 + 0.02) * sr_sub)));
+                    double dc_r = std::exp(-2.0 * kPi * 12.0 / sr_sub);
+                    double lp_a = 1.0 - std::exp(-2.0 * kPi * dp.lpf_hz / sr_sub);
+                    double init_ms = dp.is_bbd ? 5.0 : (dp.min_ms + 0.4 * (dp.max_ms - dp.min_ms));
+                    DynDelay dd;
+                    dd.nin = nin;
+                    dd.nout = nout;
+                    dd.p = dp;
+                    dd.pot_rate = c.pot_index;
+                    dd.pot_depth = c.pot_index2;
+                    dd.g_in = 1.0 / dp.rin;
+                    dd.g_out = 1.0 / dp.rout;
+                    dd.dc_in_x1 = 0.0;
+                    dd.dc_in_y1 = 0.0;
+                    dd.dc_r = dc_r;
+                    dd.lp1_z = 0.0;
+                    dd.lp2_z = 0.0;
+                    dd.lp_a = lp_a;
+                    dd.lfo_phase = 0.0;
+                    dd.delay_samps_smooth = init_ms * 0.001 * sr_sub;
+                    dd.v_out_ac = 0.0;
+                    dd.write_idx = 0;
+                    dd.buf.assign(static_cast<size_t>(buf_len), 0.0f);
+                    delays_.push_back(std::move(dd));
+                }
+                break;
+            }
+            case CompType::OTA: {
+                int np = c.nodes[0], nm = c.nodes[1], no = c.nodes[2];
+                int nabc = (c.nodes.size() >= 4) ? c.nodes[3] : -1;
+                if (no > 0) {
+                    const OTAParams& op = lookupOTA(c.model);
+                    const DiodeParams ap = lookupDiode("1N4148");
+                    double nvt_a = ap.n * kVt;
+                    double vcrit_a = nvt_a * std::log(nvt_a / (1.41421356237 * ap.Is));
+                    int pbias = (nabc >= 0) ? -1 : (c.pot_index >= 0 ? c.pot_index : 0);
+                    otas_.push_back({np, nm, no, nabc, -1, -1, -1, -1,
+                                     op, pbias, ap, 1.0 / nvt_a, vcrit_a,
+                                     0.0, 0.0, 0.0, 0.0, 0.0});
+                }
+                break;
+            }
+            case CompType::Transformer: {
+                const TransformerParams& tp = lookupTransformer(c.model);
+                int np1 = c.nodes[0], np2 = c.nodes[1];
+                int ns1 = c.nodes[2];
+                int nct = (tp.center_tap && c.nodes.size() >= 5) ? c.nodes[3] : -1;
+                int ns2 = (tp.center_tap && c.nodes.size() >= 5) ? c.nodes[4] : c.nodes[3];
+                if (np1 != np2) {
+                    double g_eq_m = dt_ / (2.0 * tp.Lm);
+                    xfmrs_.push_back({np1, np2, ns1, nct, ns2, tp, g_eq_m, 0.0, 0.0});
+                }
+                break;
+            }
+            case CompType::Tube: {
+                int np = c.nodes[0], ng = c.nodes[1], nk = c.nodes[2];
+                if (!(np == ng && ng == nk)) {
+                    const TubeParams& tp = lookupTube(c.model);
+                    double nvt_g = 2.0 * kVt;
+                    double vcrit_g = nvt_g * std::log(nvt_g / (1.41421356237 * tp.Is_grid));
+                    tubes_.push_back({np, ng, nk, -1, -1, -1, tp, 1.0 / nvt_g, vcrit_g,
+                                      0.0, 0.0, 0.0});
+                }
+                break;
+            }
         }
     }
 
@@ -254,6 +334,17 @@ void MNASolver::buildPartition() {
             if (v.nlc > 0) is_nl[v.nlc] = true;
         }
     }
+    for (const auto& a : otas_) {
+        if (a.np > 0) is_nl[a.np] = true;
+        if (a.nm > 0) is_nl[a.nm] = true;
+        if (a.no > 0) is_nl[a.no] = true;
+        if (a.nabc > 0) is_nl[a.nabc] = true;
+    }
+    for (const auto& t : tubes_) {
+        if (t.np > 0) is_nl[t.np] = true;
+        if (t.ng > 0) is_nl[t.ng] = true;
+        if (t.nk > 0) is_nl[t.nk] = true;
+    }
 
     // Track which nodes can ever receive RHS currents or have voltages read in transient steps
     if (vcc_node_ > 0) has_rhs[vcc_node_] = true;
@@ -266,6 +357,14 @@ void MNASolver::buildPartition() {
     for (const auto& l : inds_) {
         if (l.n1 > 0) { has_rhs[l.n1] = true; need_v[l.n1] = true; }
         if (l.n2 > 0) { has_rhs[l.n2] = true; need_v[l.n2] = true; }
+    }
+    for (const auto& d : delays_) {
+        if (d.nin > 0)  need_v[d.nin] = true;
+        if (d.nout > 0) has_rhs[d.nout] = true;
+    }
+    for (const auto& x : xfmrs_) {
+        if (x.np1 > 0) { has_rhs[x.np1] = true; need_v[x.np1] = true; }
+        if (x.np2 > 0) { has_rhs[x.np2] = true; need_v[x.np2] = true; }
     }
 
     int orig_to_nl[kMaxSolverNodes + 1];
@@ -325,6 +424,17 @@ void MNASolver::buildPartition() {
         v.mla = (!v.p.is_lfo && v.nla > 0) ? orig_to_nl[v.nla] : -1;
         v.mlc = (!v.p.is_lfo && v.nlc > 0) ? orig_to_nl[v.nlc] : -1;
     }
+    for (auto& a : otas_) {
+        a.mp = (a.np > 0) ? orig_to_nl[a.np] : -1;
+        a.mm = (a.nm > 0) ? orig_to_nl[a.nm] : -1;
+        a.mo = (a.no > 0) ? orig_to_nl[a.no] : -1;
+        a.mabc = (a.nabc > 0) ? orig_to_nl[a.nabc] : -1;
+    }
+    for (auto& t : tubes_) {
+        t.mp = (t.np > 0) ? orig_to_nl[t.np] : -1;
+        t.mg = (t.ng > 0) ? orig_to_nl[t.ng] : -1;
+        t.mk = (t.nk > 0) ? orig_to_nl[t.nk] : -1;
+    }
 }
 
 void MNASolver::setSampleRate(double sample_rate, int oversample_factor) {
@@ -359,6 +469,21 @@ void MNASolver::setSampleRate(double sample_rate, int oversample_factor) {
     for (auto& v : vactrols_) {
         v.alpha_atk = 1.0 - std::exp(-dt_ / v.p.tau_atk);
         v.alpha_rel = 1.0 - std::exp(-dt_ / v.p.tau_rel);
+    }
+    for (auto& x : xfmrs_) {
+        x.g_eq_m = dt_ / (2.0 * x.p.Lm);
+    }
+    double sr_sub = sample_rate_ * static_cast<double>(oversample_);
+    for (auto& d : delays_) {
+        int buf_len = std::max(64, static_cast<int>(std::ceil((d.p.max_ms * 0.001 + 0.02) * sr_sub)));
+        if (static_cast<int>(d.buf.size()) != buf_len) {
+            d.buf.assign(static_cast<size_t>(buf_len), 0.0f);
+            d.write_idx = 0;
+        }
+        d.dc_r = std::exp(-2.0 * kPi * 12.0 / sr_sub);
+        d.lp_a = 1.0 - std::exp(-2.0 * kPi * d.p.lpf_hz / sr_sub);
+        double init_ms = d.p.is_bbd ? 5.0 : (d.p.min_ms + 0.4 * (d.p.max_ms - d.p.min_ms));
+        d.delay_samps_smooth = init_ms * 0.001 * sr_sub;
     }
     if (num_nodes_ > 0 && status_ != CircuitStatus::ShortedRail && status_ != CircuitStatus::Error) {
         rebuildStaticLinear(false);
@@ -409,6 +534,47 @@ void MNASolver::rebuildStaticLinear(bool dc_mode) {
     // Op-amp finite input impedance
     for (const auto& op : opamps_) {
         stampG(G_static_.data(), n, op.np, op.nm, 1.0 / op.p.Rin);
+    }
+
+    // OTA differential input impedance & output conductance
+    for (const auto& a : otas_) {
+        stampG(G_static_.data(), n, a.np, a.nm, 1.0 / a.p.rin);
+        stampG(G_static_.data(), n, a.no, 0, 1.0 / a.p.rout);
+    }
+
+    // Delay / BBD IC linear input loading & low-Z output stage
+    for (const auto& d : delays_) {
+        if (d.nin > 0)  stampG(G_static_.data(), n, d.nin, 0, d.g_in);
+        if (d.nout > 0) stampG(G_static_.data(), n, d.nout, 0, d.g_out);
+    }
+
+    // Audio Transformers: symmetric passive Norton winding coupling + primary magnetizing inductance
+    auto addX = [&](int r, int c, double val) {
+        if (r > 0 && c > 0) G_static_[static_cast<size_t>((r - 1) * n + (c - 1))] += val;
+    };
+    auto stampWinding = [&](int p1, int p2, int s1, int s2, double g_c, double ratio) {
+        double invN = 1.0 / ratio;
+        double g_ps = g_c * invN;
+        double g_ss = g_c * invN * invN;
+        stampG(G_static_.data(), n, p1, p2, g_c);
+        stampG(G_static_.data(), n, s1, s2, g_ss);
+        // Symmetric cross coupling: i_p = g_c*(v_p - v_s/N), i_s = -g_c/N*(v_p - v_s/N)
+        addX(p1, s1, -g_ps); addX(s1, p1, -g_ps);
+        addX(p1, s2, +g_ps); addX(s2, p1, +g_ps);
+        addX(p2, s1, +g_ps); addX(s1, p2, +g_ps);
+        addX(p2, s2, -g_ps); addX(s2, p2, -g_ps);
+    };
+    for (const auto& x : xfmrs_) {
+        double gm = dc_mode ? 1e3 : x.g_eq_m;
+        stampG(G_static_.data(), n, x.np1, x.np2, gm);
+        double gc = 1.0 / x.p.Req;
+        if (x.p.center_tap && x.nct >= 0) {
+            // Split secondary: S1-CT in phase (+N) and CT-S2 in phase (+N) => S1 and S2 are 180 deg opposite w.r.t CT
+            stampWinding(x.np1, x.np2, x.ns1, x.nct, gc * 0.5, x.p.ratio);
+            stampWinding(x.np1, x.np2, x.nct, x.ns2, gc * 0.5, x.p.ratio);
+        } else {
+            stampWinding(x.np1, x.np2, x.ns1, x.ns2, gc, x.p.ratio);
+        }
     }
 }
 
@@ -489,6 +655,11 @@ bool MNASolver::rebuildSchur(const std::array<double, 4>& pots) {
         double rw3 = std::max(r_min, (1.0 - alpha) * pot.r_total);
         stampG(G_lin_pots_.data(), n, pot.n1, pot.nw, 1.0 / r1w);
         stampG(G_lin_pots_.data(), n, pot.nw, pot.n3, 1.0 / rw3);
+    }
+    for (const auto& sw : switches_) {
+        bool pos_b = (sw.pot_index >= 0) ? (pots[static_cast<size_t>(sw.pot_index)] >= 0.5) : sw.default_b;
+        stampG(G_lin_pots_.data(), n, sw.nc, sw.na, pos_b ? 1e-9 : 1.0);
+        stampG(G_lin_pots_.data(), n, sw.nc, sw.nb, pos_b ? 1.0 : 1e-9);
     }
 
     // Extract G_LL (L x L), G_LM (L x M), and G_MM (M x M)
@@ -699,6 +870,7 @@ void MNASolver::luSolveNeg(int n, const double* __restrict__ LU, const int* __re
 void MNASolver::evalNLResidual(const double* __restrict__ v_nl,
                                const double* __restrict__ b_red,
                                double vcc_volts,
+                               const std::array<double, 4>& pots,
                                double* __restrict__ r_out) const {
     const int M = num_nl_;
     const double* __restrict__ S = S_schur_.data();
@@ -712,12 +884,12 @@ void MNASolver::evalNLResidual(const double* __restrict__ v_nl,
         r_out[i] = sum;
     }
 
-    // Add nonlinear diode currents leaving each node
+    // Add nonlinear diode currents leaving each node (with optional Zener reverse breakdown)
     for (const auto& d : diodes_) {
         const double va = (d.ma >= 0) ? v_nl[d.ma] : 0.0;
         const double vc = (d.mc >= 0) ? v_nl[d.mc] : 0.0;
         const double vd = va - vc;
-        const double id = evalShockleyI(vd, d.p.Is, d.inv_nvt) + kGmin * vd;
+        const double id = evalDiodeI(vd, d.p.Is, d.inv_nvt, d.p.Vz) + kGmin * vd;
         if (d.ma >= 0) r_out[d.ma] += id;
         if (d.mc >= 0) r_out[d.mc] -= id;
     }
@@ -822,6 +994,53 @@ void MNASolver::evalNLResidual(const double* __restrict__ v_nl,
             if (v.mlc >= 0) r_out[v.mlc] -= iled;
         }
     }
+
+    // Add nonlinear OTA currents (CA3080 / LM13700)
+    for (const auto& a : otas_) {
+        const double vp = (a.mp >= 0) ? v_nl[a.mp] : 0.0;
+        const double vm = (a.mm >= 0) ? v_nl[a.mm] : 0.0;
+        const double vo = v_nl[a.mo];
+        const double vdiff = vp - vm;
+
+        double iabc = 0.0;
+        if (a.mabc >= 0) {
+            const double vabc = v_nl[a.mabc];
+            const double iraw = evalShockleyI(vabc, a.abc_p.Is, a.inv_nvt_abc);
+            r_out[a.mabc] += iraw + kGmin * vabc;
+            if (iraw > 0.0) {
+                iabc = a.p.iabc_max * fastTanh(iraw / a.p.iabc_max);
+            }
+        } else {
+            const double knob = (a.pot_bias >= 0) ? pots[static_cast<size_t>(a.pot_bias)] : 0.5;
+            iabc = 12e-6 * fastExp(knob * 3.8);
+        }
+
+        const double isrc = a.p.gm_per_a * iabc * a.p.vlin * fastTanh(vdiff / a.p.vlin);
+        const double vh = std::min(a.p.vheadroom, vcc_volts * 0.20);
+        const double vmin = vh;
+        const double vmax = std::max(vmin + 0.5, vcc_volts - vh);
+        double iclamp = 0.0;
+        if (vo > vmax) iclamp = 0.02 * (vo - vmax);
+        else if (vo < vmin) iclamp = 0.02 * (vo - vmin);
+        r_out[a.mo] += (-isrc + iclamp);
+    }
+
+    // Add nonlinear Vacuum Triode currents (Plate, Grid, Cathode)
+    for (const auto& t : tubes_) {
+        const double vp = (t.mp >= 0) ? v_nl[t.mp] : 0.0;
+        const double vg = (t.mg >= 0) ? v_nl[t.mg] : 0.0;
+        const double vk = (t.mk >= 0) ? v_nl[t.mk] : 0.0;
+        const double vpk = vp - vk;
+        const double vgk = vg - vk;
+
+        double ip = 0.0, gp = 0.0, gg = 0.0, gk = 0.0;
+        evalTriodePlate(vpk, vgk, t.p, ip, gp, gg, gk);
+        const double ig = evalShockleyI(vgk, t.p.Is_grid, t.inv_nvt_g);
+
+        if (t.mp >= 0) r_out[t.mp] += ip + kGmin * vpk;
+        if (t.mg >= 0) r_out[t.mg] += ig + kGmin * vgk;
+        if (t.mk >= 0) r_out[t.mk] += -(ip + ig) - kGmin * (vpk + vgk);
+    }
 }
 
 bool MNASolver::junctionDriftOk(const double* __restrict__ v_nl, double vcc_volts) const {
@@ -832,6 +1051,10 @@ bool MNASolver::junctionDriftOk(const double* __restrict__ v_nl, double vcc_volt
         const double vc = (d.mc >= 0) ? v_nl[d.mc] : 0.0;
         const double vd = va - vc;
         if ((vd > 0.15 || d.vd_lu > 0.15) && std::fabs(vd - d.vd_lu) > 0.030) {
+            return false;
+        }
+        if (d.p.Vz > 0.0 && (vd < -(d.p.Vz - 0.5) || d.vd_lu < -(d.p.Vz - 0.5)) &&
+            std::fabs(vd - d.vd_lu) > 0.030) {
             return false;
         }
     }
@@ -894,6 +1117,27 @@ bool MNASolver::junctionDriftOk(const double* __restrict__ v_nl, double vcc_volt
             if ((vled > 0.6 || v.vled_lu > 0.6) && std::fabs(vled - v.vled_lu) > 0.030) return false;
         }
     }
+    for (const auto& a : otas_) {
+        const double vp = (a.mp >= 0) ? v_nl[a.mp] : 0.0;
+        const double vm = (a.mm >= 0) ? v_nl[a.mm] : 0.0;
+        const double vo = v_nl[a.mo];
+        const double vdiff = vp - vm;
+        if (std::fabs(vdiff - a.vdiff_lu) > 0.015) return false;
+        if (a.mabc >= 0 && std::fabs(v_nl[a.mabc] - a.vabc_lu) > 0.025) return false;
+        const double vh = std::min(a.p.vheadroom, vcc_volts * 0.20);
+        const double vmin = vh, vmax = std::max(vmin + 0.5, vcc_volts - vh);
+        if ((vo > vmax - 0.1 || a.vo_lu > vmax - 0.1 || vo < vmin + 0.1 || a.vo_lu < vmin + 0.1) &&
+            std::fabs(vo - a.vo_lu) > 0.05) {
+            return false;
+        }
+    }
+    for (const auto& t : tubes_) {
+        const double vp = (t.mp >= 0) ? v_nl[t.mp] : 0.0;
+        const double vg = (t.mg >= 0) ? v_nl[t.mg] : 0.0;
+        const double vk = (t.mk >= 0) ? v_nl[t.mk] : 0.0;
+        const double vpk = vp - vk, vgk = vg - vk;
+        if (std::fabs(vgk - t.vgk_lu) > 0.04 || std::fabs(vpk - t.vpk_lu) > 0.25) return false;
+    }
     return true;
 }
 
@@ -918,6 +1162,22 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
         v.light = v.p.is_lfo ? (0.5 * pots[static_cast<size_t>(v.pot_depth)]) : 0.0;
         double l_eff = v.light * std::sqrt(std::max(0.0, v.light));
         v.g_ldr = v.g_dark + (v.g_on - v.g_dark) * l_eff;
+    }
+    for (auto& a : otas_) { a.vdiff_prev = 0.0; a.vabc_prev = 0.0; }
+    for (auto& t : tubes_) { t.vgk_prev = 0.0; }
+    for (auto& d : delays_) {
+        d.dc_in_x1 = 0.0;
+        d.dc_in_y1 = 0.0;
+        d.lp1_z = 0.0;
+        d.lp2_z = 0.0;
+        d.lfo_phase = 0.0;
+        d.v_out_ac = 0.0;
+        d.write_idx = 0;
+        std::fill(d.buf.begin(), d.buf.end(), 0.0f);
+        double init_ms = d.p.is_bbd
+            ? 0.5 * (d.p.min_ms + d.p.max_ms)
+            : (d.p.min_ms + (d.p.max_ms - d.p.min_ms) * pots[static_cast<size_t>(d.pot_rate)]);
+        d.delay_samps_smooth = std::max(1.0, init_ms * 1e-3 / dt_);
     }
 
     // 4-step source stepping on VCC guarantees convergence even for high-gain / feedback fuzzes
@@ -944,18 +1204,32 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
                 stampG(A_work_.data(), n, pot.nw, pot.n3, 1.0 / rw3);
             }
 
-            // Stamp diodes
+            // Stamp SPDT switches
+            for (const auto& sw : switches_) {
+                bool pos_b = (sw.pot_index >= 0) ? (pots[static_cast<size_t>(sw.pot_index)] >= 0.5) : sw.default_b;
+                stampG(A_work_.data(), n, sw.nc, sw.na, pos_b ? 1e-9 : 1.0);
+                stampG(A_work_.data(), n, sw.nc, sw.nb, pos_b ? 1.0 : 1e-9);
+            }
+
+            // Stamp Delay/BBD IC DC mid-rail output bias
+            for (const auto& d : delays_) {
+                if (d.nout > 0) {
+                    b_work_[static_cast<size_t>(d.nout - 1)] += (vcc_step * 0.5) * d.g_out;
+                }
+            }
+
+            // Stamp diodes (including Zener reverse breakdown)
             for (auto& d : diodes_) {
                 double va = (d.na > 0) ? v_sol_[static_cast<size_t>(d.na - 1)] : 0.0;
                 double vc = (d.nc > 0) ? v_sol_[static_cast<size_t>(d.nc - 1)] : 0.0;
                 double vd = va - vc;
                 if (iter > 0) {
-                    vd = pnjlim(vd, d.vd_prev, d.p.n * kVt, d.vcrit);
+                    vd = diodeLim(vd, d.vd_prev, d.p.n * kVt, d.vcrit, d.p.Vz);
                 }
                 d.vd_prev = vd;
 
                 double id = 0.0, gd = 0.0;
-                evalShockley(vd, d.p.Is, d.inv_nvt, id, gd);
+                evalDiode(vd, d.p.Is, d.inv_nvt, d.p.Vz, id, gd);
                 gd += kGmin;
                 id += kGmin * vd;
                 double ieq = id - gd * vd;
@@ -1152,6 +1426,91 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
                 }
             }
 
+            // Stamp OTAs (CA3080 / LM13700)
+            for (auto& a : otas_) {
+                double vp = (a.np > 0) ? v_sol_[static_cast<size_t>(a.np - 1)] : 0.0;
+                double vm = (a.nm > 0) ? v_sol_[static_cast<size_t>(a.nm - 1)] : 0.0;
+                double vo = v_sol_[static_cast<size_t>(a.no - 1)];
+                double vdiff = vp - vm;
+                if (iter > 0) {
+                    double dv = vdiff - a.vdiff_prev;
+                    if (dv > 0.12) vdiff = a.vdiff_prev + 0.12;
+                    else if (dv < -0.12) vdiff = a.vdiff_prev - 0.12;
+                }
+                a.vdiff_prev = vdiff;
+
+                double iabc = 0.0, diabc_dvabc = 0.0, vabc_lim = 0.0;
+                if (a.nabc > 0) {
+                    double vabc = v_sol_[static_cast<size_t>(a.nabc - 1)];
+                    vabc_lim = (iter > 0) ? pnjlim(vabc, a.vabc_prev, a.abc_p.n * kVt, a.vcrit_abc) : vabc;
+                    a.vabc_prev = vabc_lim;
+                    double iraw = 0.0, graw = 0.0;
+                    evalShockley(vabc_lim, a.abc_p.Is, a.inv_nvt_abc, iraw, graw);
+                    double g_pin = graw + kGmin;
+                    A_work_[static_cast<size_t>((a.nabc - 1) * n + (a.nabc - 1))] += g_pin;
+                    b_work_[static_cast<size_t>(a.nabc - 1)] -= (iraw - graw * vabc_lim);
+                    if (iraw > 0.0) {
+                        double s = fastTanh(iraw / a.p.iabc_max);
+                        iabc = a.p.iabc_max * s;
+                        diabc_dvabc = (1.0 - s * s) * graw;
+                    }
+                } else {
+                    double knob = (a.pot_bias >= 0) ? pots[static_cast<size_t>(a.pot_bias)] : 0.5;
+                    iabc = 12e-6 * fastExp(knob * 3.8);
+                }
+
+                double td = fastTanh(vdiff / a.p.vlin);
+                double sech2_d = std::max(1.0 - td * td, 1e-6);
+                double isrc = a.p.gm_per_a * iabc * a.p.vlin * td;
+                double gm_diff = a.p.gm_per_a * iabc * sech2_d;
+                double g_abc_out = a.p.gm_per_a * diabc_dvabc * a.p.vlin * td;
+
+                double vh = std::min(a.p.vheadroom, vcc_step * 0.20);
+                double vmin = vh;
+                double vmax = std::max(vmin + 0.5, vcc_step - vh);
+                double g_clamp = 0.0, iclamp = 0.0;
+                if (vo > vmax) { g_clamp = 0.02; iclamp = 0.02 * (vo - vmax); }
+                else if (vo < vmin) { g_clamp = 0.02; iclamp = 0.02 * (vo - vmin); }
+
+                int o = a.no;
+                A_work_[static_cast<size_t>((o - 1) * n + (o - 1))] += g_clamp;
+                if (a.np > 0) A_work_[static_cast<size_t>((o - 1) * n + (a.np - 1))] -= gm_diff;
+                if (a.nm > 0) A_work_[static_cast<size_t>((o - 1) * n + (a.nm - 1))] += gm_diff;
+                if (a.nabc > 0) A_work_[static_cast<size_t>((o - 1) * n + (a.nabc - 1))] -= g_abc_out;
+                b_work_[static_cast<size_t>(o - 1)] +=
+                    (isrc - gm_diff * vdiff - g_abc_out * vabc_lim) + (g_clamp * vo - iclamp);
+            }
+
+            // Stamp Vacuum Triodes (starved-plate 12AU7 / 12AX7 / 6418)
+            for (auto& t : tubes_) {
+                double vp = (t.np > 0) ? v_sol_[static_cast<size_t>(t.np - 1)] : 0.0;
+                double vg = (t.ng > 0) ? v_sol_[static_cast<size_t>(t.ng - 1)] : 0.0;
+                double vk = (t.nk > 0) ? v_sol_[static_cast<size_t>(t.nk - 1)] : 0.0;
+                double vpk = vp - vk;
+                double vgk = vg - vk;
+                double vgk_lim = (iter > 0) ? pnjlim(vgk, t.vgk_prev, 2.0 * kVt, t.vcrit_g) : vgk;
+                t.vgk_prev = vgk_lim;
+
+                double ip = 0.0, gp = 0.0, gg = 0.0, gk = 0.0;
+                evalTriodePlate(vpk, vgk, t.p, ip, gp, gg, gk);
+                double ig = 0.0, g_ig = 0.0;
+                evalShockley(vgk_lim, t.p.Is_grid, t.inv_nvt_g, ig, g_ig);
+
+                auto addA = [&](int r, int c, double val) {
+                    if (r > 0 && c > 0) A_work_[static_cast<size_t>((r - 1) * n + (c - 1))] += val;
+                };
+                addA(t.np, t.np, gp + kGmin);  addA(t.np, t.ng, gg);  addA(t.np, t.nk, gk - kGmin);
+                addA(t.nk, t.np, -gp - kGmin); addA(t.nk, t.ng, -gg); addA(t.nk, t.nk, -gk + kGmin);
+                double ieq_p = ip - (gp * vpk + gg * vgk);
+                if (t.np > 0) b_work_[static_cast<size_t>(t.np - 1)] -= ieq_p;
+                if (t.nk > 0) b_work_[static_cast<size_t>(t.nk - 1)] += ieq_p;
+
+                stampG(A_work_.data(), n, t.ng, t.nk, g_ig + kGmin);
+                double ieq_g = ig - g_ig * vgk_lim;
+                if (t.ng > 0) b_work_[static_cast<size_t>(t.ng - 1)] -= ieq_g;
+                if (t.nk > 0) b_work_[static_cast<size_t>(t.nk - 1)] += ieq_g;
+            }
+
             if (!solveLinearSystem(n, A_work_.data(), b_work_.data(), v_next_.data())) {
                 return false;
             }
@@ -1166,7 +1525,7 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
         }
     }
 
-    // Pre-charge capacitors and inductors to the solved DC operating point
+    // Pre-charge capacitors, inductors, transformers, and delay input DC blockers to DC operating point
     for (auto& c : caps_) {
         double v1 = (c.n1 > 0) ? v_sol_[static_cast<size_t>(c.n1 - 1)] : 0.0;
         double v2 = (c.n2 > 0) ? v_sol_[static_cast<size_t>(c.n2 - 1)] : 0.0;
@@ -1178,6 +1537,17 @@ bool MNASolver::solveDC(double vcc_volts, const std::array<double, 4>& pots) {
         double v2 = (l.n2 > 0) ? v_sol_[static_cast<size_t>(l.n2 - 1)] : 0.0;
         l.v_prev = 0.0;
         l.i_prev = 1e3 * (v1 - v2);
+    }
+    for (auto& x : xfmrs_) {
+        double v1 = (x.np1 > 0) ? v_sol_[static_cast<size_t>(x.np1 - 1)] : 0.0;
+        double v2 = (x.np2 > 0) ? v_sol_[static_cast<size_t>(x.np2 - 1)] : 0.0;
+        x.v_prev = 0.0;
+        x.i_prev = 1e3 * (v1 - v2);
+    }
+    for (auto& d : delays_) {
+        double vin_dc = (d.nin > 0) ? v_sol_[static_cast<size_t>(d.nin - 1)] : 0.0;
+        d.dc_in_x1 = vin_dc;
+        d.dc_in_y1 = 0.0;
     }
 
     // Sync DC blocker to quiescent output voltage for click-free startup
@@ -1197,9 +1567,9 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
         return 0.0;
     }
 
-    // Rebuild Schur complement ONLY when potentiometers move beyond 5e-4 (0.05%)
+    // Rebuild Schur complement ONLY when potentiometers, knob-bound switches, or 3-pin OTAs move beyond 5e-4
     bool pots_changed = lin_pots_dirty_ || !schur_valid_;
-    if (!pots_changed && !pots_.empty()) {
+    if (!pots_changed && (!pots_.empty() || !switches_.empty() || !otas_.empty())) {
         for (size_t i = 0; i < 4; ++i) {
             if (std::fabs(pots[i] - pots_cached_[i]) > 5e-4) {
                 pots_changed = true;
@@ -1236,6 +1606,20 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
         double i_eq = l.i_prev + l.g_eq * l.v_prev;
         if (l.n1 > 0) b_full[l.n1 - 1] -= i_eq;
         if (l.n2 > 0) b_full[l.n2 - 1] += i_eq;
+    }
+
+    // Transformer primary magnetizing inductor trapezoidal history current
+    for (const auto& x : xfmrs_) {
+        double i_eq = x.i_prev + x.g_eq_m * x.v_prev;
+        if (x.np1 > 0) b_full[x.np1 - 1] -= i_eq;
+        if (x.np2 > 0) b_full[x.np2 - 1] += i_eq;
+    }
+
+    // Delay / BBD IC output voltage source (mid-rail DC bias + delayed AC signal)
+    for (const auto& d : delays_) {
+        if (d.nout > 0) {
+            b_full[d.nout - 1] += (vcc_volts * 0.5 + d.v_out_ac) * d.g_out;
+        }
     }
 
     // Gather compact active linear RHS vector b_act[0..Kb-1]
@@ -1299,7 +1683,7 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
             constexpr int kMaxChord = 4;
 
             for (int c = 0; c < kMaxChord; ++c) {
-                evalNLResidual(v_nl, b_red, vcc_volts, r_vec);
+                evalNLResidual(v_nl, b_red, vcc_volts, pots, r_vec);
                 luSolveNeg(M, LU_cache_.data(), perm_cache_.data(), r_vec, dv);
 
                 double max_diff = 0.0;
@@ -1373,25 +1757,36 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
                     v.vled_prev = vla - vlc;
                 }
             }
+            for (auto& a : otas_) {
+                double vp = (a.mp >= 0) ? v_nl[a.mp] : 0.0;
+                double vm = (a.mm >= 0) ? v_nl[a.mm] : 0.0;
+                a.vdiff_prev = vp - vm;
+                a.vabc_prev = (a.mabc >= 0) ? v_nl[a.mabc] : 0.0;
+            }
+            for (auto& t : tubes_) {
+                double vg = (t.mg >= 0) ? v_nl[t.mg] : 0.0;
+                double vk = (t.mk >= 0) ? v_nl[t.mk] : 0.0;
+                t.vgk_prev = vg - vk;
+            }
 
             constexpr int kMaxNR = 20;
             for (int nr = 0; nr < kMaxNR; ++nr) {
                 std::memcpy(LU_cache_.data(), S_schur_.data(), static_cast<size_t>(M * M) * sizeof(double));
                 std::memcpy(b_work_.data(), b_red, static_cast<size_t>(M) * sizeof(double));
 
-                // Stamp nonlinear diodes directly into M x M
+                // Stamp nonlinear diodes (including Zener reverse breakdown) directly into M x M
                 for (auto& d : diodes_) {
                     double va = (d.ma >= 0) ? v_nl[d.ma] : 0.0;
                     double vc = (d.mc >= 0) ? v_nl[d.mc] : 0.0;
                     double vd = va - vc;
                     if (nr > 0) {
-                        vd = pnjlim(vd, d.vd_prev, d.p.n * kVt, d.vcrit);
+                        vd = diodeLim(vd, d.vd_prev, d.p.n * kVt, d.vcrit, d.p.Vz);
                     }
                     d.vd_prev = vd;
                     d.vd_lu = vd;
 
                     double id = 0.0, gd = 0.0;
-                    evalShockley(vd, d.p.Is, d.inv_nvt, id, gd);
+                    evalDiode(vd, d.p.Is, d.inv_nvt, d.p.Vz, id, gd);
                     gd += kGmin;
                     id += kGmin * vd;
                     double ieq = id - gd * vd;
@@ -1598,6 +1993,97 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
                     }
                 }
 
+                // Stamp nonlinear OTAs directly into M x M (CA3080 / LM13700)
+                for (auto& a : otas_) {
+                    double vp = (a.mp >= 0) ? v_nl[a.mp] : 0.0;
+                    double vm = (a.mm >= 0) ? v_nl[a.mm] : 0.0;
+                    double vo = v_nl[a.mo];
+                    double vdiff = vp - vm;
+                    if (nr > 0) {
+                        double dv = vdiff - a.vdiff_prev;
+                        if (dv > 0.12) vdiff = a.vdiff_prev + 0.12;
+                        else if (dv < -0.12) vdiff = a.vdiff_prev - 0.12;
+                    }
+                    a.vdiff_prev = vdiff;
+                    a.vdiff_lu = vdiff;
+                    a.vo_lu = vo;
+
+                    double iabc = 0.0, diabc_dvabc = 0.0, vabc_lim = 0.0;
+                    if (a.mabc >= 0) {
+                        double vabc = v_nl[a.mabc];
+                        vabc_lim = (nr > 0) ? pnjlim(vabc, a.vabc_prev, a.abc_p.n * kVt, a.vcrit_abc) : vabc;
+                        a.vabc_prev = vabc_lim;
+                        a.vabc_lu = vabc_lim;
+                        double iraw = 0.0, graw = 0.0;
+                        evalShockley(vabc_lim, a.abc_p.Is, a.inv_nvt_abc, iraw, graw);
+                        double g_pin = graw + kGmin;
+                        LU_cache_[static_cast<size_t>(a.mabc * M + a.mabc)] += g_pin;
+                        b_work_[static_cast<size_t>(a.mabc)] -= (iraw - graw * vabc_lim);
+                        if (iraw > 0.0) {
+                            double s = fastTanh(iraw / a.p.iabc_max);
+                            iabc = a.p.iabc_max * s;
+                            diabc_dvabc = (1.0 - s * s) * graw;
+                        }
+                    } else {
+                        a.vabc_lu = 0.0;
+                        double knob = (a.pot_bias >= 0) ? pots[static_cast<size_t>(a.pot_bias)] : 0.5;
+                        iabc = 12e-6 * fastExp(knob * 3.8);
+                    }
+
+                    double td = fastTanh(vdiff / a.p.vlin);
+                    double sech2_d = std::max(1.0 - td * td, 1e-6);
+                    double isrc = a.p.gm_per_a * iabc * a.p.vlin * td;
+                    double gm_diff = a.p.gm_per_a * iabc * sech2_d;
+                    double g_abc_out = a.p.gm_per_a * diabc_dvabc * a.p.vlin * td;
+
+                    double vh = std::min(a.p.vheadroom, vcc_volts * 0.20);
+                    double vmin = vh;
+                    double vmax = std::max(vmin + 0.5, vcc_volts - vh);
+                    double g_clamp = 0.0, iclamp = 0.0;
+                    if (vo > vmax) { g_clamp = 0.02; iclamp = 0.02 * (vo - vmax); }
+                    else if (vo < vmin) { g_clamp = 0.02; iclamp = 0.02 * (vo - vmin); }
+
+                    int o = a.mo;
+                    LU_cache_[static_cast<size_t>(o * M + o)] += g_clamp;
+                    if (a.mp >= 0) LU_cache_[static_cast<size_t>(o * M + a.mp)] -= gm_diff;
+                    if (a.mm >= 0) LU_cache_[static_cast<size_t>(o * M + a.mm)] += gm_diff;
+                    if (a.mabc >= 0) LU_cache_[static_cast<size_t>(o * M + a.mabc)] -= g_abc_out;
+                    b_work_[static_cast<size_t>(o)] +=
+                        (isrc - gm_diff * vdiff - g_abc_out * vabc_lim) + (g_clamp * vo - iclamp);
+                }
+
+                // Stamp nonlinear Vacuum Triodes directly into M x M
+                for (auto& t : tubes_) {
+                    double vp = (t.mp >= 0) ? v_nl[t.mp] : 0.0;
+                    double vg = (t.mg >= 0) ? v_nl[t.mg] : 0.0;
+                    double vk = (t.mk >= 0) ? v_nl[t.mk] : 0.0;
+                    double vpk = vp - vk;
+                    double vgk = vg - vk;
+                    double vgk_lim = (nr > 0) ? pnjlim(vgk, t.vgk_prev, 2.0 * kVt, t.vcrit_g) : vgk;
+                    t.vgk_prev = vgk_lim;
+                    t.vpk_lu = vpk;
+                    t.vgk_lu = vgk;
+
+                    double ip = 0.0, gp = 0.0, gg = 0.0, gk = 0.0;
+                    evalTriodePlate(vpk, vgk, t.p, ip, gp, gg, gk);
+                    double ig = 0.0, g_ig = 0.0;
+                    evalShockley(vgk_lim, t.p.Is_grid, t.inv_nvt_g, ig, g_ig);
+
+                    auto addA0 = [&](int r, int c, double val) {
+                        if (r >= 0 && c >= 0) LU_cache_[static_cast<size_t>(r * M + c)] += val;
+                    };
+                    addA0(t.mp, t.mp, gp + kGmin);  addA0(t.mp, t.mg, gg);  addA0(t.mp, t.mk, gk - kGmin);
+                    addA0(t.mk, t.mp, -gp - kGmin); addA0(t.mk, t.mg, -gg); addA0(t.mk, t.mk, -gk + kGmin);
+                    double ieq_p = ip - (gp * vpk + gg * vgk);
+                    if (t.mp >= 0) b_work_[static_cast<size_t>(t.mp)] -= ieq_p;
+                    if (t.mk >= 0) b_work_[static_cast<size_t>(t.mk)] += ieq_p;
+
+                    stampG0(LU_cache_.data(), M, t.mg, t.mk, g_ig + kGmin);
+                    double ieq_g = ig - g_ig * vgk_lim;
+                    if (t.mg >= 0) b_work_[static_cast<size_t>(t.mg)] -= ieq_g;
+                    if (t.mk >= 0) b_work_[static_cast<size_t>(t.mk)] += ieq_g;
+                }
+
                 if (!luFactor(M, LU_cache_.data(), perm_cache_.data())) {
                     lu_valid_ = false;
                     return 0.0;
@@ -1634,7 +2120,7 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
                     double dv[kMaxSolverNodes];
                     double prev_p = max_diff;
                     for (int p = 0; p < 2; ++p) {
-                        evalNLResidual(v_nl, b_red, vcc_volts, r_vec);
+                        evalNLResidual(v_nl, b_red, vcc_volts, pots, r_vec);
                         luSolveNeg(M, LU_cache_.data(), perm_cache_.data(), r_vec, dv);
 
                         double pdiff = 0.0;
@@ -1670,7 +2156,7 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
         }
         has_dv_prev_ = true;
 
-        // Exact back-recovery ONLY for linear nodes read by C, L, or OUT:
+        // Exact back-recovery ONLY for linear nodes read by C, L, Delay, Xfmr, or OUT:
         //   v_L[u] = G_inv_sub[u] * b_act - W_need[u] * v_nl
         for (int u = 0; u < Kv; ++u) {
             const double* __restrict__ g_row = G_inv_sub_.data() + u * Kb;
@@ -1682,7 +2168,7 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
         }
     }
 
-    // Update capacitor & inductor trapezoidal state
+    // Update capacitor, inductor, and transformer magnetizing trapezoidal state
     for (auto& c : caps_) {
         double v1 = (c.n1 > 0) ? v_sol_[static_cast<size_t>(c.n1 - 1)] : 0.0;
         double v2 = (c.n2 > 0) ? v_sol_[static_cast<size_t>(c.n2 - 1)] : 0.0;
@@ -1698,6 +2184,73 @@ double MNASolver::stepSubsample(double vin_volts, double vcc_volts, const std::a
         double i_now = l.i_prev + l.g_eq * (v_now + l.v_prev);
         l.v_prev = v_now;
         l.i_prev = i_now;
+    }
+    for (auto& x : xfmrs_) {
+        double v1 = (x.np1 > 0) ? v_sol_[static_cast<size_t>(x.np1 - 1)] : 0.0;
+        double v2 = (x.np2 > 0) ? v_sol_[static_cast<size_t>(x.np2 - 1)] : 0.0;
+        double v_now = v1 - v2;
+        double i_now = x.i_prev + x.g_eq_m * (v_now + x.v_prev);
+        // Protect core against unbounded DC flux runaway while keeping normal AC lossless
+        if (x.p.Isat > 0.0) {
+            const double i_lim = 2.0 * x.p.Isat;
+            if (i_now > i_lim) i_now = i_lim;
+            else if (i_now < -i_lim) i_now = -i_lim;
+        }
+        x.v_prev = v_now;
+        x.i_prev = i_now;
+    }
+
+    // Update Delay / BBD IC circular buffer, anti-aliasing LPF, and modulated delay line
+    for (auto& d : delays_) {
+        const int buf_len = static_cast<int>(d.buf.size());
+        if (buf_len < 4) continue;
+
+        double vin = (d.nin > 0) ? v_sol_[static_cast<size_t>(d.nin - 1)] : 0.0;
+        double x_ac = vin - d.dc_in_x1 + d.dc_r * d.dc_in_y1;
+        d.dc_in_x1 = vin;
+        d.dc_in_y1 = x_ac;
+
+        // Analog compander / bucket-brigade soft saturation + warm 2-pole anti-aliasing LPF
+        double x_sat = d.p.sat_v * fastTanh(x_ac / d.p.sat_v);
+        d.lp1_z += d.lp_a * (x_sat - d.lp1_z);
+        d.lp2_z += d.lp_a * (d.lp1_z - d.lp2_z);
+
+        d.buf[static_cast<size_t>(d.write_idx)] = static_cast<float>(d.lp2_z);
+        d.write_idx = (d.write_idx + 1) % buf_len;
+
+        double target_samps = 1.0;
+        if (d.p.is_bbd) {
+            const double rate_norm = pots[static_cast<size_t>(d.pot_rate)];
+            const double depth = pots[static_cast<size_t>(d.pot_depth)];
+            const double rate_hz = 0.18 * fastExp(rate_norm * 3.2);
+            d.lfo_phase += 2.0 * kPi * rate_hz * dt_;
+            if (d.lfo_phase >= 2.0 * kPi) d.lfo_phase -= 2.0 * kPi;
+            const double center_ms = 0.5 * (d.p.min_ms + d.p.max_ms);
+            const double span_ms = 0.45 * (d.p.max_ms - d.p.min_ms) * depth;
+            const double ms = center_ms + span_ms * std::sin(d.lfo_phase);
+            target_samps = ms * 1e-3 / dt_;
+            const double sm_a = dt_ / (0.005 + dt_);
+            d.delay_samps_smooth += sm_a * (target_samps - d.delay_samps_smooth);
+        } else {
+            const double time_norm = pots[static_cast<size_t>(d.pot_rate)];
+            const double ms = d.p.min_ms + (d.p.max_ms - d.p.min_ms) * time_norm;
+            target_samps = ms * 1e-3 / dt_;
+            const double sm_a = dt_ / (0.040 + dt_);
+            d.delay_samps_smooth += sm_a * (target_samps - d.delay_samps_smooth);
+        }
+
+        double ds = d.delay_samps_smooth;
+        if (ds < 1.0) ds = 1.0;
+        if (ds > static_cast<double>(buf_len - 2)) ds = static_cast<double>(buf_len - 2);
+
+        double rpos = static_cast<double>(d.write_idx) - 1.0 - ds;
+        while (rpos < 0.0) rpos += static_cast<double>(buf_len);
+        int i0 = static_cast<int>(rpos);
+        if (i0 >= buf_len) i0 %= buf_len;
+        int i1 = (i0 + 1) % buf_len;
+        double frac = rpos - static_cast<double>(i0);
+        d.v_out_ac = static_cast<double>(d.buf[static_cast<size_t>(i0)]) * (1.0 - frac)
+                   + static_cast<double>(d.buf[static_cast<size_t>(i1)]) * frac;
     }
 
     // Update Vactrol optical CdS phosphor state (asymmetric attack / release inertia)

@@ -36,7 +36,7 @@
     lv2:extensionData work:interface , state:interface ;
     patch:writable <https://github.com/breadboard-lv2/breadboard#circuit> ;
     patch:readable <https://github.com/breadboard-lv2/breadboard#circuit> ;
-    rdfs:comment """Interactive analog solderless breadboard LV2 plugin for MODEP by Andrew Enyart. Plug in resistors, capacitors, inductors, silicon/germanium/LED diodes, NPN/PNP BJTs, JFETs, MOSFETs, op-amps, optocouplers/vactrols, potentiometers, and jumper wires to digitally prototype real guitar effects pedals using real-time Modified Nodal Analysis (MNA) SPICE simulation.
+    rdfs:comment """Interactive analog solderless breadboard LV2 plugin for MODEP by Andrew Enyart. Plug in resistors, capacitors, inductors, silicon/germanium/LED/Zener diodes, NPN/PNP BJTs, JFETs, MOSFETs, op-amps, OTAs, audio transformers, starved-plate vacuum triodes, analog delay/BBD ICs, SPDT switches, optocouplers/vactrols, potentiometers, 1/4" jacks, and jumper wires to digitally prototype real guitar effects pedals using real-time Modified Nodal Analysis (MNA) SPICE simulation.
 
 Source & documentation: https://github.com/arenyart/breadboard-lv2""" ;
 
@@ -76,7 +76,7 @@ Source & documentation: https://github.com/arenyart/breadboard-lv2""" ;
         lv2:portProperty lv2:integer , lv2:enumeration ;
         lv2:default 1 ;
         lv2:minimum 0 ;
-        lv2:maximum 18 ;
+        lv2:maximum 29 ;
         lv2:scalePoint [ rdfs:label "Bazz Fuss" ;       rdf:value 0 ] ;
         lv2:scalePoint [ rdfs:label "Si Fuzz Face" ;    rdf:value 1 ] ;
         lv2:scalePoint [ rdfs:label "Ge Fuzz Face" ;    rdf:value 2 ] ;
@@ -95,7 +95,18 @@ Source & documentation: https://github.com/arenyart/breadboard-lv2""" ;
         lv2:scalePoint [ rdfs:label "Opto Comp" ;       rdf:value 15 ] ;
         lv2:scalePoint [ rdfs:label "Klon Centaur" ;    rdf:value 16 ] ;
         lv2:scalePoint [ rdfs:label "Bluesbreaker" ;    rdf:value 17 ] ;
-        lv2:scalePoint [ rdfs:label "Blank Board" ;     rdf:value 18 ] ;
+        lv2:scalePoint [ rdfs:label "Tube Screamer" ;   rdf:value 18 ] ;
+        lv2:scalePoint [ rdfs:label "Percolator" ;      rdf:value 19 ] ;
+        lv2:scalePoint [ rdfs:label "Tone Bender" ;     rdf:value 20 ] ;
+        lv2:scalePoint [ rdfs:label "Power Boost" ;     rdf:value 21 ] ;
+        lv2:scalePoint [ rdfs:label "Uni-Vibe" ;        rdf:value 22 ] ;
+        lv2:scalePoint [ rdfs:label "Auto-Wah" ;        rdf:value 23 ] ;
+        lv2:scalePoint [ rdfs:label "PT2399 Delay" ;    rdf:value 24 ] ;
+        lv2:scalePoint [ rdfs:label "BBD Chorus" ;      rdf:value 25 ] ;
+        lv2:scalePoint [ rdfs:label "Octavia" ;         rdf:value 26 ] ;
+        lv2:scalePoint [ rdfs:label "Dyna Comp" ;       rdf:value 27 ] ;
+        lv2:scalePoint [ rdfs:label "Valvecaster" ;     rdf:value 28 ] ;
+        lv2:scalePoint [ rdfs:label "Blank Board" ;     rdf:value 29 ] ;
     ] , [
         a lv2:InputPort , lv2:ControlPort ;
         lv2:index 5 ;

@@ -123,6 +123,67 @@ struct NLVactrol {
     double alpha_rel;
 };
 
+struct DynSwitch {
+    int nc, na, nb;   // original 1-based nodes (Com, ThrowA, ThrowB)
+    bool default_b;   // static position when pot_index < 0
+    int pot_index;    // -1 = static, 0..3 = knob-controlled (>= 0.5 -> B)
+};
+
+struct DynDelay {
+    int nin, nout;    // original 1-based nodes (0 = GND)
+    DelayParams p;
+    int pot_rate;     // 0..3 (Time for PT2399, Rate for MN3005)
+    int pot_depth;    // 0..3 (Depth for MN3005)
+    double g_in;
+    double g_out;
+    double dc_in_x1;
+    double dc_in_y1;
+    double dc_r;
+    double lp1_z;     // 2-pole warm anti-aliasing filter state (input)
+    double lp2_z;
+    double lp_a;      // 1-pole alpha at subsample rate
+    double lfo_phase;
+    double delay_samps_smooth;
+    double v_out_ac;  // Delayed AC voltage driven onto nout
+    int write_idx;
+    std::vector<float> buf;
+};
+
+struct DynTransformer {
+    int np1, np2;     // Primary winding nodes
+    int ns1, nct, ns2;// Secondary winding nodes (nct = -1 for 4-pin non-CT)
+    TransformerParams p;
+    double g_eq_m;    // Trapezoidal magnetizing conductance dt / (2 * Lm)
+    double v_prev;    // Primary voltage state for magnetizing inductor
+    double i_prev;    // Magnetizing current state
+};
+
+struct NLOTA {
+    int np, nm, no, nabc; // original 1-based nodes (nabc = -1 for 3-pin knob mode)
+    int mp, mm, mo, mabc; // reduced 0-based nonlinear indices (-1 = GND/unused)
+    OTAParams p;
+    int pot_bias;         // 0..3 for 3-pin mode, -1 for 4-pin real Iabc pin
+    DiodeParams abc_p;
+    double inv_nvt_abc;
+    double vcrit_abc;
+    double vdiff_prev;
+    double vabc_prev;
+    double vdiff_lu;
+    double vabc_lu;
+    double vo_lu;
+};
+
+struct NLTube {
+    int np, ng, nk;   // original 1-based Plate, Grid, Cathode
+    int mp, mg, mk;   // reduced 0-based nonlinear indices (-1 = GND)
+    TubeParams p;
+    double inv_nvt_g;
+    double vcrit_g;
+    double vgk_prev;
+    double vpk_lu;
+    double vgk_lu;
+};
+
 // Simple 2nd-order Butterworth low-pass biquad for oversampling anti-aliasing
 struct BiquadLPF {
     double b0 = 1.0, b1 = 0.0, b2 = 0.0;
@@ -175,7 +236,8 @@ public:
     }
     bool isLinearOnly() const {
         return diodes_.empty() && bjts_.empty() && opamps_.empty() &&
-               jfets_.empty() && mosfets_.empty() && vactrols_.empty();
+               jfets_.empty() && mosfets_.empty() && vactrols_.empty() &&
+               otas_.empty() && tubes_.empty();
     }
     int lastIterations() const { return last_iters_; }
 
@@ -187,6 +249,7 @@ private:
     void evalNLResidual(const double* __restrict__ v_nl,
                         const double* __restrict__ b_red,
                         double vcc_volts,
+                        const std::array<double, 4>& pots,
                         double* __restrict__ r_out) const;
     bool junctionDriftOk(const double* __restrict__ v_nl, double vcc_volts) const;
     bool solveLinearSystem(int n, double* A, double* b, double* x) const;
@@ -250,12 +313,17 @@ private:
     std::vector<DynPotentiometer> pots_;
     std::vector<DynCapacitor> caps_;
     std::vector<DynInductor> inds_;
+    std::vector<DynSwitch> switches_;
+    std::vector<DynDelay> delays_;
+    std::vector<DynTransformer> xfmrs_;
     std::vector<NLDiode> diodes_;
     std::vector<NLBJT> bjts_;
     std::vector<NLOpAmp> opamps_;
     std::vector<NLJFET> jfets_;
     std::vector<NLMOSFET> mosfets_;
     std::vector<NLVactrol> vactrols_;
+    std::vector<NLOTA> otas_;
+    std::vector<NLTube> tubes_;
 
     // Precomputed static conductance matrix (flattened N*N)
     std::array<double, kMaxSolverNodes * kMaxSolverNodes> G_static_{};

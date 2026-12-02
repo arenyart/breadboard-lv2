@@ -19,7 +19,12 @@ enum class CompType : uint8_t {
     JFET,
     MOSFET,
     Vactrol,
-    Jack
+    Jack,
+    Switch,
+    Delay,
+    OTA,
+    Transformer,
+    Tube
 };
 
 enum class PotTaper : uint8_t {
@@ -34,6 +39,7 @@ struct DiodeParams {
     double n;       // Ideality factor
     double Rs;      // Series bulk resistance (Ohm)
     double Vf_nom;  // Nominal forward drop (for UI display)
+    double Vz;      // Reverse Zener breakdown voltage (0 = standard diode)
 };
 
 struct BJTParams {
@@ -83,19 +89,62 @@ struct VactrolParams {
     double gamma;       // Photoconductive nonlinearity exponent
 };
 
+struct DelayParams {
+    const char* name;
+    bool is_bbd;        // true = modulated short BBD (MN3005), false = echo IC (PT2399)
+    double min_ms;      // Minimum delay time (ms)
+    double max_ms;      // Maximum delay time (ms)
+    double lpf_hz;      // Warm anti-aliasing/compander lowpass cutoff (Hz)
+    double sat_v;       // Internal soft-saturation voltage scale (V)
+    double rin;         // Input impedance (Ohm)
+    double rout;        // Output impedance (Ohm)
+};
+
+struct OTAParams {
+    const char* name;
+    double vlin;        // Differential tanh linearization scale (V; ~2*Vt for CA3080, wider for LM13700)
+    double gm_per_a;    // Transconductance per Amp of Iabc (S/A, ~19.2 for ideal BJT diff pair)
+    double iabc_max;    // Maximum safe Iabc (A)
+    double rin;         // Differential input impedance (Ohm)
+    double rout;        // Output impedance (Ohm)
+    double vheadroom;   // Rail headroom (V)
+};
+
+struct TransformerParams {
+    const char* name;
+    bool center_tap;    // true = 5-pin center-tapped secondary (P1,P2,S1,CT,S2)
+    double ratio;       // Secondary/Primary turns ratio N (per half for center-tap)
+    double Lm;          // Primary magnetizing inductance (H)
+    double Req;         // Primary-referred winding/leakage resistance (Ohm)
+    double Isat;        // Soft magnetic core saturation current (A)
+};
+
+struct TubeParams {
+    const char* name;
+    double mu;          // Amplification factor
+    double Kp;          // Perveance constant (A / V^1.5) tuned for 9V-18V starved-plate operation
+    double v_off;       // Contact/space-charge offset (V)
+    double v_knee;      // Low-plate-voltage knee (V)
+    double k_soft;      // Softplus grid-cutoff knee width (V)
+    double Is_grid;     // Grid-cathode conduction saturation current (A)
+};
+
 // Standard thermal voltage at 300K
 constexpr double kVt = 0.02585199;
 constexpr double kGmin = 1e-9;
 
 inline const DiodeParams& lookupDiode(const std::string& model) {
     static const DiodeParams kModels[] = {
-        {"1N4148",  2.52e-9,  1.752, 0.568, 0.65},
-        {"1N914",   2.52e-9,  1.752, 0.568, 0.65},
-        {"1N34A",   2.60e-6,  1.600, 10.0,  0.30},
-        {"LED_RED", 1.0e-17,  2.000, 5.0,   1.75},
-        {"LED_GRN", 2.3e-18,  2.300, 6.0,   2.10},
-        {"BAT41",   1.0e-5,   1.080, 3.0,   0.25},
-        {"1N4001",  1.41e-8,  1.984, 0.034, 0.70},
+        // name,     Is,       n,     Rs,    Vf,   Vz
+        {"1N4148",  2.52e-9,  1.752, 0.568, 0.65, 0.0},
+        {"1N914",   2.52e-9,  1.752, 0.568, 0.65, 0.0},
+        {"1N34A",   2.60e-6,  1.600, 10.0,  0.30, 0.0},
+        {"LED_RED", 1.0e-17,  2.000, 5.0,   1.75, 0.0},
+        {"LED_GRN", 2.3e-18,  2.300, 6.0,   2.10, 0.0},
+        {"BAT41",   1.0e-5,   1.080, 3.0,   0.25, 0.0},
+        {"1N4001",  1.41e-8,  1.984, 0.034, 0.70, 0.0},
+        {"Z3V3",    2.52e-9,  1.752, 1.0,   0.65, 3.3},
+        {"Z5V1",    2.52e-9,  1.752, 1.0,   0.65, 5.1},
     };
     for (const auto& m : kModels) {
         if (model == m.name) return m;
@@ -172,6 +221,56 @@ inline const VactrolParams& lookupVactrol(const std::string& model) {
         if (model == m.name) return m;
     }
     return kModels[0]; // default VTL5C1
+}
+
+inline const DelayParams& lookupDelay(const std::string& model) {
+    static const DelayParams kModels[] = {
+        // name,     is_bbd, min_ms, max_ms, lpf_hz, sat_v, rin,   rout
+        {"PT2399",   false,  25.0,   420.0,  3200.0, 1.8,   47e3,  100.0},
+        {"MN3005",   true,   2.0,    14.0,   5200.0, 2.2,   47e3,  100.0},
+    };
+    for (const auto& m : kModels) {
+        if (model == m.name) return m;
+    }
+    return kModels[0]; // default PT2399
+}
+
+inline const OTAParams& lookupOTA(const std::string& model) {
+    static const OTAParams kModels[] = {
+        // name,     vlin,   gm_per_a, iabc_max, rin,   rout,  vheadroom
+        {"CA3080",   0.052,  19.2,     2.0e-3,   100e3, 1.0e6, 1.0},
+        {"LM13700",  0.085,  19.2,     2.0e-3,   100e3, 1.0e6, 1.0},
+    };
+    for (const auto& m : kModels) {
+        if (model == m.name) return m;
+    }
+    return kModels[0]; // default CA3080
+}
+
+inline const TransformerParams& lookupTransformer(const std::string& model) {
+    static const TransformerParams kModels[] = {
+        // name,       ct,    ratio, Lm,   Req,  Isat
+        {"XFMR_1_1",   false, 1.0,   4.0,  35.0, 0.035},
+        {"XFMR_1_2",   false, 2.0,   3.5,  35.0, 0.035},
+        {"XFMR_CT",    true,  1.0,   2.5,  30.0, 0.035},
+    };
+    for (const auto& m : kModels) {
+        if (model == m.name) return m;
+    }
+    return kModels[0]; // default XFMR_1_1
+}
+
+inline const TubeParams& lookupTube(const std::string& model) {
+    static const TubeParams kModels[] = {
+        // name,    mu,   Kp,      v_off, v_knee, k_soft, Is_grid
+        {"12AU7",   17.0, 4.2e-4,  0.45,  1.4,    0.26,   2.0e-7},
+        {"12AX7",   65.0, 5.5e-4,  0.38,  1.6,    0.22,   1.5e-7},
+        {"6418",    14.0, 3.6e-4,  0.50,  1.2,    0.28,   2.5e-7},
+    };
+    for (const auto& m : kModels) {
+        if (model == m.name) return m;
+    }
+    return kModels[0]; // default 12AU7
 }
 
 inline double evalPotTaper(double t, PotTaper taper) {
@@ -449,6 +548,98 @@ inline void evalMOSFETChannel(double vgs, double vgd, double vds,
             g_d = gm + gsd;
         }
     }
+}
+
+// Zener-aware junction limiter (forward pnjlim + reverse breakdown pnjlim when Vz > 0)
+inline double diodeLim(double vnew, double vold, double nvt, double vcrit, double Vz) {
+    vnew = pnjlim(vnew, vold, nvt, vcrit);
+    if (Vz > 0.0) {
+        constexpr double kNzVt = 2.0 * kVt;
+        constexpr double kVzCrit = 0.25;
+        double rz_new = -(vnew + Vz);
+        double rz_old = -(vold + Vz);
+        if (rz_new > kVzCrit && std::fabs(rz_new - rz_old) > 2.0 * kNzVt) {
+            rz_new = pnjlim(rz_new, rz_old, kNzVt, kVzCrit);
+            vnew = -(rz_new + Vz);
+        }
+    }
+    return vnew;
+}
+
+// Shockley diode with optional reverse Zener breakdown (Vz > 0)
+inline void evalDiode(double vd, double Is, double inv_nvt, double Vz, double& id, double& gd) {
+    evalShockley(vd, Is, inv_nvt, id, gd);
+    if (Vz > 0.0) {
+        constexpr double kIsZ = 1.0e-6;
+        constexpr double kInvNzVt = 1.0 / (2.0 * kVt);
+        const double vr = -(vd + Vz);
+        if (vr > -1.0) {
+            double iz = 0.0, gz = 0.0;
+            evalShockley(vr, kIsZ, kInvNzVt, iz, gz);
+            id -= iz;
+            gd += gz;
+        }
+    }
+}
+
+inline double evalDiodeI(double vd, double Is, double inv_nvt, double Vz) {
+    double id = evalShockleyI(vd, Is, inv_nvt);
+    if (Vz > 0.0) {
+        constexpr double kIsZ = 1.0e-6;
+        constexpr double kInvNzVt = 1.0 / (2.0 * kVt);
+        const double vr = -(vd + Vz);
+        if (vr > -1.0) {
+            id -= evalShockleyI(vr, kIsZ, kInvNzVt);
+        }
+    }
+    return id;
+}
+
+// Smooth C-infinity starved-plate Vacuum Triode plate current model (Plate->Cathode)
+// Returns ip and exact partial derivatives (g_p = dIp/dVp, g_g = dIp/dVg, g_k = dIp/dVk).
+inline void evalTriodePlate(double vpk, double vgk, const TubeParams& tp,
+                            double& ip, double& g_p, double& g_g, double& g_k) {
+    // Low-plate-voltage saturation factor: smooth ramp from 0 for vpk <= 0 up to 1
+    if (vpk <= 0.0) {
+        ip = g_p = g_g = g_k = 0.0;
+        return;
+    }
+    const double inv_vk = 1.0 / tp.v_knee;
+    const double th = fastTanh(vpk * inv_vk);
+    const double dth_dvpk = (1.0 - th * th) * inv_vk;
+
+    // Effective grid+plate control voltage with smooth softplus cutoff knee
+    const double v_eff = vgk + vpk / tp.mu + tp.v_off;
+    const double inv_ks = 1.0 / tp.k_soft;
+    const double z = v_eff * inv_ks;
+    double u = 0.0, du_dv = 0.0;
+    if (z <= -20.0) {
+        ip = g_p = g_g = g_k = 0.0;
+        return;
+    } else if (z >= 20.0) {
+        u = v_eff;
+        du_dv = 1.0;
+    } else if (z >= 0.0) {
+        const double emz = fastExp(-z);
+        u = v_eff + tp.k_soft * std::log(1.0 + emz);
+        du_dv = 1.0 / (1.0 + emz);
+    } else {
+        const double ez = fastExp(z);
+        u = tp.k_soft * std::log(1.0 + ez);
+        du_dv = ez / (1.0 + ez);
+    }
+
+    const double su = std::sqrt(u);
+    const double u15 = u * su;
+    const double du15_dv = 1.5 * su * du_dv;
+
+    ip = tp.Kp * u15 * th;
+    const double dip_dvgk = tp.Kp * du15_dv * th;
+    const double dip_dvpk = tp.Kp * ((du15_dv / tp.mu) * th + u15 * dth_dvpk);
+
+    g_p = dip_dvpk;
+    g_g = dip_dvgk;
+    g_k = -(dip_dvpk + dip_dvgk);
 }
 
 } // namespace breadboard

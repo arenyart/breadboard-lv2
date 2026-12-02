@@ -176,6 +176,77 @@ static void testBasicPhysics() {
         std::printf("  On-board Jacks (X): mid-board divider gain=%.4f (expect %.4f), Tip-Gnd/Slv-VCC/Missing checks OK\n",
                     m.fund_amp, expected);
     }
+
+    // 1e. Zener Diode (Z3V3 / Z5V1) asymmetric forward (+0.6V) vs reverse breakdown (-Vz)
+    {
+        auto net = compileBreadboardNetlist(
+            "X:IN1:J1,GN1:IN;R:R1:I1,I10:4.7k;D:D1:H10,GN10:Z3V3;X:OUT1:J10,GN10:OUT");
+        CHECK(net.status == CircuitStatus::Ok, "Z3V3 Zener compile failed");
+        MNASolver s;
+        s.compile(net, 48000.0, 2, 9.0, {0.5, 0.5, 0.5, 0.5});
+        auto m = measureSine(s, 400.0, 8.0, 9.0, {0.5, 0.5, 0.5, 0.5});
+        // DC-blocked output shifts mean; verify total peak-to-peak spans ~0.6 + 3.3 = 3.9V (much less than 16V input)
+        double p2p = m.peak_pos - m.peak_neg;
+        std::printf("  Zener Z3V3 (8V in): peak=[%.2f, +%.2f]V, p2p=%.2fV (expect ~3.6-4.5V)\n",
+                    m.peak_neg, m.peak_pos, p2p);
+        CHECK(p2p > 3.2 && p2p < 5.0 && m.peak_pos < std::fabs(m.peak_neg) * 0.85,
+              "Z3V3 Zener should clamp asymmetrically (+0.6V forward, -3.3V reverse breakdown)");
+    }
+
+    // 1f. SPDT Toggle Switch (static & knob-bound)
+    {
+        auto net = compileBreadboardNetlist(
+            "X:IN1:J1,GN1:IN;S:S1:I1,I5,I8:A:4;R:R1:H5,H15:1k;R:R2:H8,H15:100k;R:R3:G15,GN15:10k;X:OUT1:J15,GN15:OUT");
+        CHECK(net.status == CircuitStatus::Ok, "SPDT Switch compile failed");
+        MNASolver s;
+        s.compile(net, 48000.0, 2, 9.0, {0.5, 0.5, 0.5, 0.2});
+        auto m_a = measureSine(s, 400.0, 0.5, 9.0, {0.5, 0.5, 0.5, 0.2});
+        auto m_b = measureSine(s, 400.0, 0.5, 9.0, {0.5, 0.5, 0.5, 0.8});
+        std::printf("  SPDT Switch (K4 A vs B): posA=%.3fV posB=%.3fV\n", m_a.rms, m_b.rms);
+        CHECK(m_a.rms > m_b.rms * 5.0, "SPDT Switch should toggle cleanly between Throw A (1k) and Throw B (100k)");
+    }
+
+    // 1g. Audio Transformer (XFMR_1_2 step-up & XFMR_CT 180-deg phase splitter)
+    {
+        auto net_up = compileBreadboardNetlist(
+            "X:IN1:J1,GN1:IN;C:C1:I1,I5:4.7u;T:T1:H5,GN5,H10,GN10:XFMR_1_2;R:R1:G10,GN10:47k;X:OUT1:J10,GN10:OUT");
+        CHECK(net_up.status == CircuitStatus::Ok, "XFMR_1_2 compile failed");
+        MNASolver s_up;
+        s_up.compile(net_up, 48000.0, 2, 9.0, {0.5, 0.5, 0.5, 0.5});
+        auto m_up = measureSine(s_up, 500.0, 0.5, 9.0, {0.5, 0.5, 0.5, 0.5});
+        std::printf("  Transformer XFMR_1_2 (0.5V in): out_amp=%.3fV (expect ~0.85-1.0V step-up)\n", m_up.fund_amp);
+        CHECK(m_up.fund_amp > 0.78 && m_up.fund_amp < 1.05, "XFMR_1_2 should step up voltage by ~2x");
+    }
+
+    // 1h. OTA (CA3080) 3-pin bias-knob gain control
+    {
+        auto net_ota = compileBreadboardNetlist(
+            "R:Rv1:J4,VP4:10k;R:Rv2:I4,GN4:10k;C:C0:H4,GN5:10u;"
+            "X:IN1:J1,GN1:IN;C:C1:I1,I7:100n;R:R1:H7,H4:47k;W:W1:H8,H4:red;"
+            "A:A1:F7,F8,F12:CA3080:1;R:R2:I12,I4:10k;C:C2:H12,H20:1u;X:OUT1:J20,GN20:OUT");
+        CHECK(net_ota.status == CircuitStatus::Ok, "CA3080 3-pin compile failed");
+        MNASolver s_ota;
+        s_ota.compile(net_ota, 48000.0, 2, 9.0, {0.1, 0.5, 0.5, 0.5});
+        auto m_lo = measureSine(s_ota, 400.0, 0.02, 9.0, {0.1, 0.5, 0.5, 0.5});
+        auto m_hi = measureSine(s_ota, 400.0, 0.02, 9.0, {0.9, 0.5, 0.5, 0.5});
+        std::printf("  OTA CA3080 Bias[0.1->0.9]: rms %.3fV -> %.3fV\n", m_lo.rms, m_hi.rms);
+        CHECK(m_hi.rms > m_lo.rms * 5.0, "CA3080 bias knob should sweep transconductance gain strongly");
+    }
+
+    // 1i. Starved-Plate Vacuum Triode (12AU7) gain & warm clipping
+    {
+        auto net_t = compileBreadboardNetlist(
+            "X:IN1:J1,GN1:IN;C:C1:I1,I6:100n;R:R1:H6,GN6:1M;E:E1:F8,F6,F7:12AU7;"
+            "R:R2:J8,VP8:22k;R:R3:J7,GN7:470;C:C2:I7,GN7:22u;C:C3:H8,H15:100n;X:OUT1:J15,GN15:OUT");
+        CHECK(net_t.status == CircuitStatus::Ok, "12AU7 Triode compile failed");
+        MNASolver s_t;
+        s_t.compile(net_t, 48000.0, 2, 9.0, {0.5, 0.5, 0.5, 0.5});
+        auto m_cln = measureSine(s_t, 300.0, 0.05, 9.0, {0.5, 0.5, 0.5, 0.5});
+        auto m_drv = measureSine(s_t, 300.0, 0.60, 9.0, {0.5, 0.5, 0.5, 0.5});
+        std::printf("  Triode 12AU7 (9V starved): 50mV->rms=%.3fV (gain=%.1fx, THD=%.1f%%) | 600mV->THD=%.1f%%\n",
+                    m_cln.rms, m_cln.fund_amp / 0.05, m_cln.thd_pct, m_drv.thd_pct);
+        CHECK(m_cln.fund_amp > 0.25 && m_drv.thd_pct > 10.0, "12AU7 starved-plate triode should amplify cleanly and clip warmly when driven");
+    }
 }
 
 static void testAllPresets() {
@@ -192,8 +263,8 @@ static void testAllPresets() {
         bool ok = s.compile(net, 48000.0, 2, 9.0, pots);
         CHECK(ok, "Preset %zu (%s) solver init failed", i, p.short_name);
 
-        // Realistic electric guitar pickup signal: 0.25V peak at 200Hz (or 600Hz for Wah/Treble Boost)
-        double test_hz = (i == 8 || i == 10) ? 800.0 : 200.0;
+        // Realistic electric guitar pickup signal: 0.25V peak at 200Hz (or 800Hz for Wah/Treble Boost/Auto-Wah)
+        double test_hz = (i == 8 || i == 10 || i == 23) ? 800.0 : 200.0;
         auto m = measureSine(s, test_hz, 0.25, 9.0, pots);
         std::printf("  [%2zu] %-15s | nodes=%2d | rms=%.3fV | peak=[%+.3f,%+.3f]V | THD=%5.1f%% | CPU=%.1f ms/s (%.1f%% RT)\n",
                     i, p.short_name, s.numNodes(), m.rms, m.peak_neg, m.peak_pos, m.thd_pct,
@@ -203,12 +274,13 @@ static void testAllPresets() {
         CHECK(std::fabs(m.dc_offset) < 0.05, "Preset %zu (%s) excessive DC offset (%.4f)", i, p.short_name, m.dc_offset);
 
         // Verify fuzz/distortion/octave/overdrive pedals actually produce rich harmonics!
-        if (i <= 3 || i == 5 || i == 6 || i == 7 || i == 9 || i == 12 || i == 13 || i == 16 || i == 17) {
+        if (i <= 3 || i == 5 || i == 6 || i == 7 || i == 9 || i == 12 || i == 13 || i == 16 || i == 17 ||
+            i == 18 || i == 19 || i == 20 || i == 21 || i == 26 || i == 28) {
             CHECK(m.thd_pct > 10.0, "Preset %zu (%s) expected distortion/fuzz THD > 10%%, got %.2f%%",
                   i, p.short_name, m.thd_pct);
         }
         // Verify Blank Board is clean linear bypass
-        if (i == 18) {
+        if (i == 29) {
             CHECK(m.thd_pct < 0.1, "Blank bypass should be clean linear");
         }
     }
@@ -481,6 +553,218 @@ static void testAllPresets() {
         CHECK(m_lo.thd_pct < 3.0, "Bluesbreaker low gain / light pick should stay sparkling clean");
         CHECK(m_hi.thd_pct > 15.0, "Bluesbreaker high gain should engage 4-diode soft clipping");
         CHECK(m_br.rms > m_dk.rms * 1.8, "Bluesbreaker Tone should sweep 3kHz treble");
+    }
+
+    // Verify Preset 18: Ibanez TS808 (Drive sweep, 720Hz mid-hump vs 100Hz, active Tone cut/boost)
+    {
+        auto net = compileBreadboardNetlist(presets[18].netlist);
+        MNASolver s;
+        s.compile(net, 48000.0, 2, 9.0, {0.10, 0.70, 0.50, 0.50});
+        auto m_lo   = measureSine(s, 250.0, 0.08, 9.0, {0.05, 0.70, 0.50, 0.50});
+        auto m_hi   = measureSine(s, 250.0, 0.15, 9.0, {0.95, 0.70, 0.50, 0.50});
+        auto m_100  = measureSine(s, 100.0, 0.03, 9.0, {0.60, 0.70, 0.50, 0.50});
+        auto m_720  = measureSine(s, 720.0, 0.03, 9.0, {0.60, 0.70, 0.50, 0.50});
+        auto m_dk   = measureSine(s, 2500.0, 0.03, 9.0, {0.20, 0.70, 0.05, 0.50});
+        auto m_br   = measureSine(s, 2500.0, 0.03, 9.0, {0.20, 0.70, 0.95, 0.50});
+        std::printf("  TS808 Drive THD[%.1f%%->%.1f%%] | MidHump(100Hz=%.3fV vs 720Hz=%.3fV) | ActiveTone2.5k[%.3f->%.3f]\n",
+                    m_lo.thd_pct, m_hi.thd_pct, m_100.rms, m_720.rms, m_dk.rms, m_br.rms);
+        CHECK(m_hi.thd_pct > m_lo.thd_pct + 10.0, "TS808 Drive should engage soft clipping");
+        CHECK(m_720.rms > m_100.rms * 1.4, "TS808 720Hz mid-hump should exceed 100Hz bass");
+        CHECK(m_br.rms > m_dk.rms * 2.5, "TS808 active Tone should strongly sweep 2.5kHz");
+    }
+
+    // Verify Preset 19: Harmonic Percolator (SPDT Switch S1 toggles 1N34A diodes IN vs LIFTED!)
+    {
+        auto net = compileBreadboardNetlist(presets[19].netlist);
+        MNASolver s;
+        s.compile(net, 48000.0, 2, 9.0, {0.80, 0.70, 0.50, 0.20});
+        auto m_in   = measureSine(s, 200.0, 0.20, 9.0, {0.80, 0.70, 0.50, 0.20}); // S1 Pos A: 1N34A in
+        auto m_lift = measureSine(s, 200.0, 0.20, 9.0, {0.80, 0.70, 0.50, 0.80}); // S1 Pos B: Diodes lifted
+        std::printf("  Harmonic Percolator S1 DiodesIN: rms=%.3fV THD=%.1f%% | Lifted: rms=%.3fV THD=%.1f%%\n",
+                    m_in.rms, m_in.thd_pct, m_lift.rms, m_lift.thd_pct);
+        CHECK(m_lift.rms > m_in.rms * 1.6, "Lifting 1N34A clipping diodes via S1 should significantly increase output headroom");
+    }
+
+    // Verify Preset 20: Tone Bender MkII (Attack sweep & thick 3x AC128 Ge fuzz)
+    {
+        auto net = compileBreadboardNetlist(presets[20].netlist);
+        MNASolver s;
+        s.compile(net, 48000.0, 2, 9.0, {0.10, 0.70, 0.50, 0.50});
+        auto m_lo = measureSine(s, 200.0, 0.08, 9.0, {0.05, 0.70, 0.50, 0.50});
+        auto m_hi = measureSine(s, 200.0, 0.08, 9.0, {0.95, 0.70, 0.50, 0.50});
+        std::printf("  Tone Bender MkII Attack=0.05: rms=%.3fV THD=%.1f%% | Attack=0.95: rms=%.3fV THD=%.1f%%\n",
+                    m_lo.rms, m_lo.thd_pct, m_hi.rms, m_hi.thd_pct);
+        CHECK(m_hi.rms > m_lo.rms * 1.5 && m_hi.thd_pct > 25.0, "Tone Bender Attack should crank thick Ge fuzz");
+    }
+
+    // Verify Preset 21: Colorsound Power Boost (Gain sweep + Active Baxandall Bass & Treble)
+    {
+        auto net = compileBreadboardNetlist(presets[21].netlist);
+        MNASolver s;
+        s.compile(net, 48000.0, 2, 9.0, {0.15, 0.65, 0.50, 0.50});
+        auto m_lo  = measureSine(s, 300.0, 0.05, 9.0, {0.05, 0.65, 0.50, 0.50});
+        auto m_hi  = measureSine(s, 300.0, 0.05, 9.0, {0.95, 0.65, 0.50, 0.50});
+        auto b_cut = measureSine(s, 100.0, 0.03, 9.0, {0.30, 0.65, 0.05, 0.50});
+        auto b_bst = measureSine(s, 100.0, 0.03, 9.0, {0.30, 0.65, 0.95, 0.50});
+        auto t_cut = measureSine(s, 3500.0, 0.03, 9.0, {0.30, 0.65, 0.50, 0.05});
+        auto t_bst = measureSine(s, 3500.0, 0.03, 9.0, {0.30, 0.65, 0.50, 0.95});
+        std::printf("  Colorsound Power Boost Gain[%.3f->%.3fV] | Bass100[%.3f->%.3f] | Treb3.5k[%.3f->%.3f]\n",
+                    m_lo.rms, m_hi.rms, b_cut.rms, b_bst.rms, t_cut.rms, t_bst.rms);
+        CHECK(m_hi.rms > m_lo.rms * 2.0, "Power Boost Gain should strongly increase drive");
+        CHECK(b_bst.rms > b_cut.rms * 1.8, "Baxandall Bass should boost 100Hz");
+        CHECK(t_bst.rms > t_cut.rms * 1.8, "Baxandall Treble should boost 3.5kHz");
+    }
+
+    // Verify Preset 22: Uni-Vibe (Chorus optical all-pass notch throb vs Vibrato mode)
+    {
+        auto net = compileBreadboardNetlist(presets[22].netlist);
+        MNASolver s;
+        std::array<double, 4> pots_ch = {0.75, 0.80, 0.95, 0.20}; // Chorus (S1=A)
+        s.compile(net, 48000.0, 2, 9.0, pots_ch);
+        const double two_pi = 6.28318530717958647692;
+        for (int i = 0; i < 4800; ++i)
+            s.processSample(0.20 * std::sin(two_pi * 600.0 * i / 48000.0), 9.0, pots_ch);
+        double min_rms = 1e9, max_rms = 0.0;
+        for (int w = 0; w < 35; ++w) {
+            double sq = 0.0;
+            for (int k = 0; k < 480; ++k) {
+                int idx = 4800 + w * 480 + k;
+                double y = s.processSample(0.20 * std::sin(two_pi * 600.0 * idx / 48000.0), 9.0, pots_ch);
+                sq += y * y;
+            }
+            double wrms = std::sqrt(sq / 480.0);
+            if (wrms < min_rms) min_rms = wrms;
+            if (wrms > max_rms) max_rms = wrms;
+        }
+        std::printf("  Uni-Vibe Chorus (600Hz): window RMS min=%.3fV max=%.3fV (ratio=%.2fx)\n",
+                    min_rms, max_rms, (min_rms > 1e-6) ? (max_rms / min_rms) : 99.0);
+        CHECK(max_rms > min_rms * 2.0, "Uni-Vibe Chorus mode should create deep optical all-pass comb throb");
+    }
+
+    // Verify Preset 23: Optical Auto-Wah (Quiet vs Loud envelope frequency shift!)
+    {
+        auto net = compileBreadboardNetlist(presets[23].netlist);
+        MNASolver s;
+        std::array<double, 4> pots = {0.85, 0.70, 0.80, 0.50};
+        s.compile(net, 48000.0, 2, 9.0, pots);
+        // Compare 1.1kHz normalized gain for soft pick (10mV -> filter stays low ~200Hz) vs hard pick (250mV -> opens toward ~1.1kHz!)
+        auto m_soft = measureSine(s, 1100.0, 0.010, 9.0, pots);
+        auto m_hard = measureSine(s, 1100.0, 0.250, 9.0, pots);
+        double g_soft = m_soft.rms / (0.010 * 0.70710678);
+        double g_hard = m_hard.rms / (0.250 * 0.70710678);
+        std::printf("  Optical Auto-Wah (1.1kHz gain): soft(10mV)=%.2fx -> hard(250mV)=%.2fx (open ratio=%.2fx)\n",
+                    g_soft, g_hard, (g_soft > 1e-6) ? (g_hard / g_soft) : 99.0);
+        CHECK(g_hard > g_soft * 2.0, "Optical Auto-Wah should sweep filter resonance upward when picked harder");
+    }
+
+    // Verify Preset 24: Lo-Fi Analog Delay (PT2399 echo pulse arrival at Time & repeats!)
+    {
+        auto net = compileBreadboardNetlist(presets[24].netlist);
+        MNASolver s;
+        // Time=0.20 => 25 + 0.2*(420-25) = 104 ms (~4992 samples @ 48kHz), Mix=0.50, Repeats=0.70, Tone=0.75
+        std::array<double, 4> pots = {0.20, 0.50, 0.70, 0.75};
+        s.compile(net, 48000.0, 2, 9.0, pots);
+        // Settle 20ms silence, then fire a 5ms 400Hz burst, then listen for 250ms
+        const double two_pi = 6.28318530717958647692;
+        for (int i = 0; i < 960; ++i) s.processSample(0.0, 9.0, pots);
+        double dry_pk = 0.0, gap_pk = 0.0, echo1_pk = 0.0, echo2_pk = 0.0;
+        for (int i = 0; i < 12000; ++i) {
+            double x = (i < 240) ? (0.40 * std::sin(two_pi * 400.0 * i / 48000.0)) : 0.0;
+            double y = std::fabs(s.processSample(x, 9.0, pots));
+            if (i < 300) dry_pk = std::max(dry_pk, y);
+            else if (i > 1200 && i < 4200) gap_pk = std::max(gap_pk, y);
+            else if (i >= 4700 && i <= 5600) echo1_pk = std::max(echo1_pk, y);
+            else if (i >= 9600 && i <= 10800) echo2_pk = std::max(echo2_pk, y);
+        }
+        std::printf("  PT2399 Delay (~104ms): dry=%.3fV gap=%.4fV echo1=%.3fV echo2=%.3fV\n",
+                    dry_pk, gap_pk, echo1_pk, echo2_pk);
+        CHECK(echo1_pk > 0.04 && echo1_pk > gap_pk * 10.0, "PT2399 Delay should produce clear delayed echo at Time");
+        CHECK(echo2_pk > 0.01 && echo2_pk < echo1_pk, "PT2399 Delay feedback loop should produce decaying 2nd repeat");
+    }
+
+    // Verify Preset 25: BBD Analog Chorus (MN3005 modulated comb shimmer vs dry)
+    {
+        auto net = compileBreadboardNetlist(presets[25].netlist);
+        MNASolver s;
+        std::array<double, 4> pots = {0.80, 0.50, 0.90, 0.70};
+        s.compile(net, 48000.0, 2, 9.0, pots);
+        const double two_pi = 6.28318530717958647692;
+        for (int i = 0; i < 4800; ++i)
+            s.processSample(0.20 * std::sin(two_pi * 500.0 * i / 48000.0), 9.0, pots);
+        double min_rms = 1e9, max_rms = 0.0;
+        for (int w = 0; w < 35; ++w) {
+            double sq = 0.0;
+            for (int k = 0; k < 480; ++k) {
+                int idx = 4800 + w * 480 + k;
+                double y = s.processSample(0.20 * std::sin(two_pi * 500.0 * idx / 48000.0), 9.0, pots);
+                sq += y * y;
+            }
+            double wrms = std::sqrt(sq / 480.0);
+            if (wrms < min_rms) min_rms = wrms;
+            if (wrms > max_rms) max_rms = wrms;
+        }
+        std::printf("  BBD Chorus MN3005 (500Hz): comb window RMS min=%.3fV max=%.3fV (ratio=%.2fx)\n",
+                    min_rms, max_rms, (min_rms > 1e-6) ? (max_rms / min_rms) : 99.0);
+        CHECK(max_rms > min_rms * 2.0, "BBD Chorus 50/50 Mix should produce swept comb-filter shimmer");
+    }
+
+    // Verify Preset 26: Tycobrahe Octavia (XFMR_CT + 1N34A full-wave octave doubling!)
+    {
+        auto net = compileBreadboardNetlist(presets[26].netlist);
+        MNASolver s;
+        std::array<double, 4> pots = {0.80, 0.70, 0.50, 0.50};
+        s.compile(net, 48000.0, 2, 9.0, pots);
+        const int warmup = 7200, n_eval = 4800;
+        const double two_pi = 6.28318530717958647692;
+        for (int i = 0; i < warmup; ++i)
+            s.processSample(0.20 * std::sin(two_pi * 200.0 * i / 48000.0), 9.0, pots);
+        double re1 = 0, im1 = 0, re2 = 0, im2 = 0;
+        for (int i = 0; i < n_eval; ++i) {
+            double y = s.processSample(0.20 * std::sin(two_pi * 200.0 * (warmup + i) / 48000.0), 9.0, pots);
+            double ph1 = two_pi * 200.0 * (warmup + i) / 48000.0;
+            double ph2 = two_pi * 400.0 * (warmup + i) / 48000.0;
+            re1 += y * std::cos(ph1); im1 += y * std::sin(ph1);
+            re2 += y * std::cos(ph2); im2 += y * std::sin(ph2);
+        }
+        double a1 = 2.0 * std::hypot(re1, im1) / n_eval;
+        double a2 = 2.0 * std::hypot(re2, im2) / n_eval;
+        std::printf("  Tycobrahe Octavia (200Hz in): f1(200Hz)=%.3fV, f2(400Hz octave)=%.3fV (ratio=%.2fx)\n",
+                    a1, a2, (a1 > 1e-6) ? (a2 / a1) : 99.0);
+        CHECK(a2 > a1 * 2.0, "Tycobrahe Octavia XFMR_CT + 1N34A should strongly double frequency (400Hz >> 200Hz)");
+    }
+
+    // Verify Preset 27: MXR Dyna Comp (CA3080 OTA sidechain gain reduction!)
+    {
+        auto net = compileBreadboardNetlist(presets[27].netlist);
+        MNASolver s;
+        std::array<double, 4> pots_comp = {0.90, 0.75, 0.50, 0.50};
+        std::array<double, 4> pots_off  = {0.00, 0.75, 0.50, 0.50};
+        s.compile(net, 48000.0, 2, 9.0, pots_comp);
+        auto m_quiet  = measureSine(s, 200.0, 0.03, 9.0, pots_comp);
+        auto m_loud   = measureSine(s, 200.0, 0.30, 9.0, pots_comp);
+        auto m_uncomp = measureSine(s, 200.0, 0.30, 9.0, pots_off);
+        double g_q = m_quiet.rms / (0.03 * 0.70710678);
+        double g_l = m_loud.rms  / (0.30 * 0.70710678);
+        double gr_db = 20.0 * std::log10(g_q / std::max(g_l, 1e-6));
+        std::printf("  MXR Dyna Comp (CA3080): quietGain=%.2fx loudGain=%.2fx (GR=%.1f dB) | Sens=0 loud=%.3fV vs Sens=0.9 %.3fV\n",
+                    g_q, g_l, gr_db, m_uncomp.rms, m_loud.rms);
+        CHECK(gr_db > 4.0, "Dyna Comp CA3080 OTA should produce >4dB gain reduction on loud signals");
+        CHECK(m_uncomp.rms > m_loud.rms * 1.4, "Dyna Comp Sens=0 should release OTA gain reduction");
+    }
+
+    // Verify Preset 28: Valvecaster 9V Tube OD (12AU7 starved-plate gain & Tone sweep)
+    {
+        auto net = compileBreadboardNetlist(presets[28].netlist);
+        MNASolver s;
+        s.compile(net, 48000.0, 2, 9.0, {0.10, 0.70, 0.60, 0.50});
+        auto m_lo = measureSine(s, 250.0, 0.08, 9.0, {0.08, 0.70, 0.60, 0.50});
+        auto m_hi = measureSine(s, 250.0, 0.20, 9.0, {0.95, 0.70, 0.60, 0.50});
+        auto m_dk = measureSine(s, 3000.0, 0.05, 9.0, {0.30, 0.70, 0.05, 0.50});
+        auto m_br = measureSine(s, 3000.0, 0.05, 9.0, {0.30, 0.70, 0.95, 0.50});
+        std::printf("  Valvecaster 12AU7 LoGain: rms=%.3fV THD=%.1f%% | HiGain: rms=%.3fV THD=%.1f%% | Tone3k[%.3f->%.3f]\n",
+                    m_lo.rms, m_lo.thd_pct, m_hi.rms, m_hi.thd_pct, m_dk.rms, m_br.rms);
+        CHECK(m_hi.thd_pct > m_lo.thd_pct + 12.0, "Valvecaster Gain should drive warm 12AU7 triode saturation");
+        CHECK(m_br.rms > m_dk.rms * 1.8, "Valvecaster Tone should sweep 3kHz treble");
     }
 }
 

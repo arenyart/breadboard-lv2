@@ -112,6 +112,72 @@ function (event, funcs) {
             dsl: "R:R_v1:J4,VP4:10k;R:R_v2:I4,GN4:10k;C:C0:H4,GN5:10u;X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;C:C1:I2,I6:10n;R:R1:G6,G4:1M;O:U1:F6,F8,F10:TL072;R:R2:I8,I10:22k;R:R3:H8,H7:10k;C:C2:G7,GN7:100n;R:R4:G10,G12:10k;O:U2:F12,F14,F19:TL072;R:R5:H14,H13:3.3k;C:C3:G13,GN13:100n;R:R6:J14,J15:10k;P:P1:I15,I17,I19:100k:1,A;W:W2:J17,J19:yellow;W:W3:G14,E14:blue;W:W4:G19,E19:blue;D:D1:D14,D16:1N4148;D:D2:C16,C19:1N4148;D:D3:B19,B17:1N4148;D:D4:A17,A14:1N4148;C:C4:C14,D19:100p;C:C5:H19,H21:100n;R:R7:I21,I23:10k;W:W5:F23,E23:blue;P:P3:D23,D24,D25:25k:3,B;C:C6:C24,GNB24:22n;W:W6:G23,G26:yellow;W:W7:J27,GN27:black;P:P2:H27,H29,H26:100k:2,A;W:W8:I29,I30:green;X:OUT1:J30,GN30:OUT"
         },
         {
+            name: "Tube Screamer",
+            pots: ["DRIVE", "LEVEL", "TONE", "POT 4"],
+            defaults: [0.70, 0.65, 0.55, 0.50],
+            dsl: "R:R_v1:J4,VP4:10k;R:R_v2:I4,GN4:10k;C:C0:H4,GN5:10u;X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;C:C1:I2,I7:22n;R:R1:G7,G4:510k;O:U1:F7,F10,F13:JRC4558;W:W2:I10,E10:blue;W:W4:H13,E13:blue;C:C3:D10,D13:51p;R:R2:C10,C8:4.7k;C:C2:B8,GNB8:47n;R:R3:H10,H11:15k;P:P1:I11,I12,I13:500k:1,A;W:W3:J12,J13:yellow;D:D1:G10,G13:1N4148;D:D2:J13,J10:1N4148;R:R4:C13,C16:1k;C:C4:B16,GNB16:220n;W:W5:E16,F16:yellow;R:R5:H16,H19:10k;O:U2:F19,F21,F24:JRC4558;W:W6:G19,E19:blue;W:W7:G21,E21:blue;P:P3:D19,D20,D21:20k:3,B;R:R7:C20,C18:220;C:C5:B18,GNB18:220n;R:R8:I21,I24:1k;C:C6:H24,H26:1u;W:W8:J27,GN27:black;P:P2:G27,G29,G26:100k:2,A;W:W9:H29,I30:green;X:OUT1:J30,GN30:OUT"
+        },
+        {
+            name: "Percolator",
+            pots: ["HARM", "BAL", "POT 3", "CLIP SW"],
+            defaults: [0.80, 0.65, 0.50, 0.20],
+            dsl: "X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;W:W2:J3,GN3:black;P:P1:I3,I4,I2:50k:1,A;C:C1:H4,H7:100n;Q:Q1:F9,F7,F8:AC128;R:R3:J8,VP8:4.7k;R:R2:J7,VP7:22k;W:W3:H9,H12:yellow;R:R4:G12,GN12:10k;Q:Q2:F14,F12,F13:2N3904;R:R5:J14,VP14:3.3k;R:R6:J13,GN13:1.5k;W:W4:G13,E13:blue;C:C2:D13,GNB13:4.7u;W:W5:G7,E7:blue;R:R1:C13,C7:100k;C:C3:H14,H17:100n;R:R7:I17,I20:1k;S:S1:H20,H21,H22:A:4;D:D1:J21,GN21:1N34A;D:D2:GN22,I21:1N34A;W:W6:G20,G25:yellow;W:W7:J26,GN26:black;P:P2:H26,H28,H25:100k:2,A;W:W8:I28,I30:green;X:OUT1:J30,GN30:OUT"
+        },
+        {
+            name: "Tone Bender",
+            pots: ["ATTACK", "LEVEL", "BIAS", "POT 4"],
+            defaults: [0.85, 0.65, 0.50, 0.50],
+            dsl: "X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;C:C1:I2,I5:4.7u;Q:Q1:F7,F5,F6:AC128;W:W2:J6,VP6:red;R:R1:H7,H5:100k;R:R2:J7,GN7:10k;C:C2:I7,I10:10n;W:W3:J11,GN11:black;P:P1:H11,H12,H10:100k:1,A;C:C2b:I12,I13:100n;Q:Q2:F15,F13,F14:AC128;W:W5:J14,VP14:red;R:R3:J15,GN15:47k;W:W6:H15,H17:yellow;Q:Q3:F19,F17,F18:AC128;R:R4:G18,G13:100k;R:R5:J18,VP18:470;W:W7:I18,E18:blue;C:C3:D18,VPB18:22u;R:R6:J19,J21:2.2k;P:P3:I21,I22,I23:10k:3,B;W:W8:J22,GN22:black;C:C4:H19,H25:22n;W:W9:J26,GN26:black;P:P2:G26,G28,G25:100k:2,A;W:W10:H28,I30:green;X:OUT1:J30,GN30:OUT"
+        },
+        {
+            name: "Power Boost",
+            pots: ["GAIN", "VOL", "BASS", "TREBLE"],
+            defaults: [0.70, 0.65, 0.55, 0.55],
+            dsl: "X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;C:C1:I2,I5:100n;Q:Q1:F7,F5,F6:BC108;R:R1:J5,VP5:100k;R:R2:H5,GN5:47k;R:R3:J7,VP7:8.2k;R:R4:J6,GN6:2.7k;W:W2:H7,H9:yellow;Q:Q2:F11,F9,F10:BC108;R:R5:J11,VP11:3.9k;R:R6:J10,GN10:1.5k;W:W3:G10,E10:blue;P:P1:D8,D9,D10:10k:1,C;C:C2:C9,GNB9:22u;C:C3:H11,H13:1u;R:R7:I13,I15:10k;P:P3:G17,G16,G15:100k:3,B;C:C4:J15,J16:47n;C:C5:I16,I17:47n;R:R8:H17,H23:10k;R:R9:H16,H20:10k;W:W5:G13,E13:blue;C:C7:D13,D15:2.2n;P:P4:C17,C16,C15:100k:4,B;C:C8:D17,D23:2.2n;W:W6:B16,B20:purple;W:W7:E20,G20:blue;W:W8:E23,G23:blue;Q:Q3:F22,F20,F21:BC108;R:R10:J22,VP22:4.7k;R:R11:J21,GN21:100;R:R12:I22,I20:220k;C:C6:H22,H23:2.2u;C:C9:I23,I25:1u;W:W9:J26,GN26:black;P:P2:G26,G28,G25:100k:2,A;W:W10:H28,I30:green;X:OUT1:J30,GN30:OUT"
+        },
+        {
+            name: "Uni-Vibe",
+            pots: ["SPEED", "VOL", "INTENS", "CH/VIB"],
+            defaults: [0.45, 0.70, 0.85, 0.25],
+            dsl: "R:R_v1:J4,VP4:10k;R:R_v2:I4,GN4:10k;C:C0:H4,GN5:10u;W:W_vr1:F4,E4:red;W:W_vr2:D4,D9:red;W:W_vr3:C9,C17:red;X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;C:C1:I2,I6:100n;R:R1:G6,G4:470k;O:U1:F8,F10,F12:TL072;R:R2:J6,J10:10k;R:R3:I10,I12:10k;C:C2:H6,H8:15n;W:W2:G8,E8:blue;V:V1:D8,D9:OPTO_LFO:1,3;O:U2:F16,F18,F20:TL072;R:R4:J12,J18:10k;R:R5:I18,I20:10k;C:C3:H12,H16:68n;W:W3:G16,E16:blue;V:V2:D16,D17:OPTO_LFO:1,3;W:W4:F6,E6:blue;C:C5:D6,D22:1u;W:W5:E22,G22:blue;S:S1:H22,H23,H24:A:4;R:R7:I23,I26:15k;C:C4:G20,G25:1u;R:R6:H25,H26:15k;W:W6:J27,GN27:black;P:P2:G27,G29,G26:100k:2,A;W:W7:H29,I30:green;X:OUT1:J30,GN30:OUT"
+        },
+        {
+            name: "Auto-Wah",
+            pots: ["SENS", "VOL", "PEAK", "POT 4"],
+            defaults: [0.75, 0.70, 0.75, 0.50],
+            dsl: "R:R_v1:J4,VP4:10k;R:R_v2:I4,GN4:10k;C:C0:H4,GN5:10u;W:W_vr1:F4,E4:red;W:W_vr2:D4,D9:red;W:W_vr3:C9,C16:red;X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;C:C1:I2,I5:100n;R:R1:G5,G4:1M;R:R2:I5,I8:22k;R:R3:J8,J4:100k;O:U1:F10,F12,F14:TL072;W:W2:H10,H4:red;C:C2:H8,H12:10n;C:C3:G8,G14:10n;W:W3:F12,E12:blue;W:W4:F14,E14:blue;R:R4:D12,D13:47k;P:P3:C13,C15,C14:200k:3,B;W:W_q:B15,B14:yellow;W:W5:F8,E8:blue;W:W6:F5,E5:blue;C:C4:C5,C17:100n;W:W7:E17,G17:blue;W:W8:E16,G16:red;R:R5:H17,H16:470k;O:U2:F17,F19,F21:TL072;R:R6:I19,I18:2.2k;C:C5:H18,GN18:4.7u;R:R7:J19,J20:10k;P:P1:I20,I22,I21:100k:1,A;W:W9:J22,J21:yellow;C:C6:G21,G23:2.2u;D:D1:GN23,H23:1N4148;D:D2:I23,I24:1N4148;C:C7:H24,GN24:1u;R:R8:G24,GN25:47k;W:W10:F24,E24:purple;R:R9:D24,D22:180;V:V1:D8,D9,C22,GNB22:VTL5C1;C:C8:H14,H26:1u;W:W11:J27,GN27:black;P:P2:G27,G29,G26:100k:2,A;W:W12:H29,I30:green;X:OUT1:J30,GN30:OUT"
+        },
+        {
+            name: "PT2399 Delay",
+            pots: ["TIME", "MIX", "REPEATS", "TONE"],
+            defaults: [0.40, 0.50, 0.55, 0.60],
+            dsl: "X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;C:C1:I2,I5:100n;R:R1:H5,H7:12k;B:B1:F7,F13:PT2399:1;C:C2:H13,H16:1u;R:R_t:I16,I18:1k;W:W2:G18,E18:blue;P:P4:D18,D19,D20:25k:4,B;C:C3:C19,GNB19:22n;W:W3:J21,GN21:black;P:P3:H21,H22,H18:10k:3,B;R:R2:I22,I7:4.7k;W:W4:G5,E5:blue;R:R3:D5,D25:10k;W:W5:E25,G25:yellow;R:R4:J18,J27:2.2k;P:P2:H25,H26,H27:50k:2,B;W:W6:I26,I30:green;X:OUT1:J30,GN30:OUT"
+        },
+        {
+            name: "BBD Chorus",
+            pots: ["RATE", "MIX", "DEPTH", "TONE"],
+            defaults: [0.45, 0.50, 0.70, 0.65],
+            dsl: "R:R_v1:J4,VP4:10k;R:R_v2:I4,GN4:10k;C:C0:H4,GN5:10u;X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;C:C1:I2,I6:100n;R:R1:J6,GN6:100k;B:B1:F6,F13:MN3005:1,3;C:C2:H13,H16:1u;R:R2:I16,I18:2.2k;W:W2:G18,E18:blue;P:P4:D18,D19,D20:25k:4,B;C:C3:C19,GNB19:22n;W:W3:G6,E6:blue;C:C4:D6,D15:1u;W:W4:E15,G15:yellow;R:R7:J15,J19:10k;R:R8:J18,J21:10k;P:P2:I19,I20,I21:50k:2,B;C:C5:H20,H22:1u;R:R3:G22,G4:470k;O:U1:F22,F24,F26:TL072;R:R4:I24,I26:10k;R:R5:H24,H23:22k;C:C6:G23,GN23:4.7u;C:C7:H26,H28:1u;R:R6:I28,I30:1k;X:OUT1:J30,GN30:OUT"
+        },
+        {
+            name: "Octavia",
+            pots: ["BOOST", "VOL", "POT 3", "POT 4"],
+            defaults: [0.80, 0.65, 0.50, 0.50],
+            dsl: "X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;C:C1:I2,I4:100n;W:W2:J5,GN5:black;P:P1:H5,H6,H4:50k:1,A;C:C2:I6,I8:100n;Q:Q1:F10,F8,F9:2N5088;R:R1:H10,H8:470k;R:R2:G8,GN8:100k;R:R3:J10,VP10:2.2k;R:R4:J9,GN9:220;C:C3:G10,G12:4.7u;T:T1:F12,GN12,F15,GN16,F17:XFMR_CT;D:D1:H15,H19:1N34A;D:D2:G17,G19:1N34A;R:R5:J19,GN19:4.7k;C:C4:I19,I21:100n;Q:Q2:F23,F21,F22:2N5088;R:R6:H23,H21:470k;R:R7:J23,VP23:10k;R:R8:J22,GN22:470;C:C5:G23,G26:100n;W:W3:J27,GN27:black;P:P2:H27,H29,H26:100k:2,A;W:W4:I29,I30:green;X:OUT1:J30,GN30:OUT"
+        },
+        {
+            name: "Dyna Comp",
+            pots: ["SENS", "OUTPUT", "POT 3", "POT 4"],
+            defaults: [0.70, 0.70, 0.50, 0.50],
+            dsl: "R:R_v1:J4,VP4:10k;R:R_v2:I4,GN4:10k;C:C0:H4,GN5:10u;X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;C:C1:I2,I5:100n;R:R1:H5,H7:22k;R:R2:G7,G4:1k;W:W2:J8,J4:red;A:A1:F7,F8,F11,E12:CA3080;R:R3:I11,I4:27k;R:R_abc:D12,VPB12:18k;W:W3:G11,E11:blue;C:C3:D11,D14:2.2u;Q:Q1:E16,E14,E15:2N3904;R:R4:C16,C14:470k;R:R5:D16,VPB16:10k;R:R6:D15,GNB15:330;C:C4:B16,B18:1u;W:W4:A19,GNB19:black;P:P1:C19,C20,C18:50k:1,A;C:C5:D20,D22:1u;D:D1:GNB22,C22:1N4148;D:D2:B22,B23:1N4148;C:C6:C23,GNB23:4.7u;R:R7:D23,GNB24:100k;R:R8:E23,E25:10k;Q:Q2:D27,D25,D26:2N3904;W:W5:A26,GNB26:black;W:W6:C27,C12:purple;C:C2:H11,H25:1u;W:W7:J26,GN26:black;P:P2:G26,G28,G25:100k:2,A;W:W8:H28,I30:green;X:OUT1:J30,GN30:OUT"
+        },
+        {
+            name: "Valvecaster",
+            pots: ["GAIN", "VOL", "TONE", "POT 4"],
+            defaults: [0.85, 0.70, 0.60, 0.50],
+            dsl: "X:IN1:J1,GN1:IN;W:W1:I1,J2:orange;C:C1:I2,I6:100n;R:R1:J6,GN6:1M;E:E1:F8,F6,F7:12AU7;R:R2:J8,VP8:33k;R:R3:J7,GN7:470;W:W2:G7,E7:blue;C:C2:D7,GNB7:22u;C:C3:H8,H11:47n;W:W3:J12,GN12:black;P:P1:I12,I13,I11:100k:1,A;C:C4:H13,H16:47n;R:R4:J16,GN16:1M;E:E2:F18,F16,F17:12AU7;R:R5:J18,VP18:33k;R:R6:J17,GN17:470;W:W4:G17,E17:blue;C:C5:D17,GNB17:22u;C:C6:H18,H21:47n;R:R7:I21,I23:10k;W:W5:F23,E23:blue;P:P3:D23,D24,D25:50k:3,B;C:C7:C24,GNB24:10n;W:W6:G23,G26:yellow;W:W7:J27,GN27:black;P:P2:H27,H29,H26:100k:2,A;W:W8:I29,I30:green;X:OUT1:J30,GN30:OUT"
+        },
+        {
             name: "Blank Board",
             pots: ["POT 1", "POT 2", "POT 3", "POT 4"],
             defaults: [0.50, 0.50, 0.50, 0.50],
@@ -142,7 +208,12 @@ function (event, funcs) {
         M: { val: "BS170", pins: 3, prompts: ["Drain (D) hole", "Gate (G) hole", "Source (S) hole"] },
         P: { val: "100k", pins: 3, extra: "1,A", prompts: ["Lug 1 (CCW) hole", "Wiper (Mid) hole", "Lug 3 (CW) hole"] },
         O: { val: "TL072", pins: 3, prompts: ["Non-Inv (+) hole", "Inv (-) hole", "Output hole"] },
-        V: { val: "VTL5C1", pins: 4, extra: "1,3", prompts: ["LDR 1 hole", "LDR 2 hole", "LED+ hole", "LED- hole"] }
+        V: { val: "VTL5C1", pins: 4, extra: "1,3", prompts: ["LDR 1 hole", "LDR 2 hole", "LED+ hole", "LED- hole"] },
+        S: { val: "A", pins: 3, extra: "", prompts: ["Common (Com) hole", "Throw A hole", "Throw B hole"] },
+        B: { val: "PT2399", pins: 2, extra: "1,3", prompts: ["Audio In hole", "Delayed Out hole"] },
+        A: { val: "CA3080", pins: 4, extra: "", prompts: ["Non-Inv (+) hole", "Inv (-) hole", "Output hole", "Iabc Bias hole"] },
+        T: { val: "XFMR_CT", pins: 5, prompts: ["Primary 1 hole", "Primary 2 hole", "Sec 1 hole", "Sec CT hole", "Sec 2 hole"] },
+        E: { val: "12AU7", pins: 3, prompts: ["Plate (P) hole", "Grid (G) hole", "Cathode (K) hole"] }
     };
 
     // Geometry for 30-column breadboard (viewBox 820 x 278)
@@ -306,6 +377,22 @@ function (event, funcs) {
                     const dIdx = Math.max(0, Math.min(3, (parseInt(ep[1], 10) || 3) - 1));
                     labels[rIdx] = "RATE";
                     labels[dIdx] = "DEPTH";
+                } else if (c.type === "B") {
+                    const ep = (c.extra || "1,3").split(",");
+                    const rIdx = Math.max(0, Math.min(3, (parseInt(ep[0], 10) || 1) - 1));
+                    if (c.val === "MN3005") {
+                        const dIdx = Math.max(0, Math.min(3, (parseInt(ep[1], 10) || 3) - 1));
+                        labels[rIdx] = "RATE";
+                        labels[dIdx] = "DEPTH";
+                    } else {
+                        labels[rIdx] = "TIME";
+                    }
+                } else if (c.type === "S" && c.extra) {
+                    const idx = parseInt(c.extra, 10) - 1;
+                    if (idx >= 0 && idx <= 3) labels[idx] = "SW " + c.id;
+                } else if (c.type === "A" && c.pins.length < 4 && c.extra) {
+                    const idx = parseInt(c.extra, 10) - 1;
+                    if (idx >= 0 && idx <= 3) labels[idx] = "BIAS";
                 }
             }
         }
@@ -342,6 +429,12 @@ function (event, funcs) {
         if (st.tool === "V" && st.toolVal === "OPTO_LFO") {
             return { pins: 2, prompts: ["LDR 1 hole", "LDR 2 hole"] };
         }
+        if (st.tool === "T" && st.toolVal !== "XFMR_CT") {
+            return { pins: 4, prompts: ["Primary 1 hole", "Primary 2 hole", "Sec 1 hole", "Sec 2 hole"] };
+        }
+        if (st.tool === "A" && st.toolExtra) {
+            return { pins: 3, prompts: ["Non-Inv (+) hole", "Inv (-) hole", "Output hole"] };
+        }
         return { pins: cfg.pins, prompts: cfg.prompts };
     }
 
@@ -367,9 +460,11 @@ function (event, funcs) {
             const sel = document.createElement("select");
             sel.className = "bb-select";
             opts.forEach(o => {
+                const val = Array.isArray(o) ? o[0] : o;
+                const txt = Array.isArray(o) ? o[1] : o;
                 const opt = document.createElement("option");
-                opt.value = o; opt.textContent = o;
-                if (o === cur) opt.selected = true;
+                opt.value = val; opt.textContent = txt;
+                if (val === cur) opt.selected = true;
                 sel.appendChild(opt);
             });
             sel.addEventListener("mousedown", e => e.stopPropagation());
@@ -388,7 +483,7 @@ function (event, funcs) {
         } else if (st.tool === "L") {
             box.appendChild(makeSel(["10m", "50m", "100m", "250m", "500m", "1"], st.toolVal, v => { st.toolVal = v; }));
         } else if (st.tool === "D") {
-            box.appendChild(makeSel(["1N4148", "1N914", "1N34A", "LED_RED", "LED_GRN", "BAT41", "1N4001"], st.toolVal, v => { st.toolVal = v; }));
+            box.appendChild(makeSel(["1N4148", "1N914", "1N34A", "LED_RED", "LED_GRN", "BAT41", "1N4001", "Z3V3", "Z5V1"], st.toolVal, v => { st.toolVal = v; }));
         } else if (st.tool === "Q") {
             box.appendChild(makeSel(["2N5088", "BC108", "2N3904", "2N2222", "AC128", "2N3906", "MPSA18"], st.toolVal, v => { st.toolVal = v; }));
         } else if (st.tool === "J") {
@@ -422,6 +517,40 @@ function (event, funcs) {
             box.appendChild(makeSel(["A", "B", "C"], parts[1] || "A", v => {
                 st.toolExtra = ((st.toolExtra || "1,A").split(",")[0] || "1") + "," + v;
             }));
+        } else if (st.tool === "S") {
+            box.appendChild(makeSel([["A", "Pos A"], ["B", "Pos B"]], st.toolVal || "A", v => { st.toolVal = v; }));
+            box.appendChild(makeSel([["", "Static"], ["1", "Knob 1"], ["2", "Knob 2"], ["3", "Knob 3"], ["4", "Knob 4"]], st.toolExtra || "", v => { st.toolExtra = v; }));
+        } else if (st.tool === "B") {
+            box.appendChild(makeSel(["PT2399", "MN3005"], st.toolVal, v => {
+                st.toolVal = v;
+                renderToolOptions();
+            }));
+            const parts = (st.toolExtra || "1,3").split(",");
+            box.appendChild(makeSel([["1", "K1"], ["2", "K2"], ["3", "K3"], ["4", "K4"]], parts[0] || "1", v => {
+                st.toolExtra = v + "," + ((st.toolExtra || "1,3").split(",")[1] || "3");
+            }));
+            if (st.toolVal === "MN3005") {
+                box.appendChild(makeSel([["1", "D:K1"], ["2", "D:K2"], ["3", "D:K3"], ["4", "D:K4"]], parts[1] || "3", v => {
+                    st.toolExtra = ((st.toolExtra || "1,3").split(",")[0] || "1") + "," + v;
+                }));
+            }
+        } else if (st.tool === "A") {
+            box.appendChild(makeSel(["CA3080", "LM13700"], st.toolVal, v => { st.toolVal = v; }));
+            box.appendChild(makeSel([["", "4-Pin Iabc"], ["1", "3-Pin K1"], ["2", "3-Pin K2"], ["3", "3-Pin K3"], ["4", "3-Pin K4"]], st.toolExtra || "", v => {
+                st.toolExtra = v;
+                st.pendingPins = [];
+                renderToolOptions();
+                renderBoard();
+            }));
+        } else if (st.tool === "T") {
+            box.appendChild(makeSel(["XFMR_CT", "XFMR_1_1", "XFMR_1_2"], st.toolVal, v => {
+                st.toolVal = v;
+                st.pendingPins = [];
+                renderToolOptions();
+                renderBoard();
+            }));
+        } else if (st.tool === "E") {
+            box.appendChild(makeSel(["12AU7", "12AX7", "6418"], st.toolVal, v => { st.toolVal = v; }));
         }
 
         if (st.pendingPins.length > 0) {
@@ -452,15 +581,20 @@ function (event, funcs) {
         }
         const c = st.components[st.selectedIdx];
 
+        const typeLabelMap = { X: "Jack", S: "Switch", B: "Delay/BBD", A: "OTA", T: "Xfmr", E: "Tube" };
         const tag = document.createElement("span");
         tag.className = "bb-insp-tag";
-        tag.textContent = c.id + " (" + (c.type === "X" ? "Jack" : c.type) + ")";
+        tag.textContent = c.id + " (" + (typeLabelMap[c.type] || c.type) + ")";
         insp.appendChild(tag);
 
         const pins = document.createElement("span");
         pins.className = "bb-insp-pins";
         if (c.type === "X" && c.pins.length >= 2) {
             pins.textContent = "[Tip:" + c.pins[0] + " · Gnd:" + c.pins[1] + "]";
+        } else if (c.type === "S" && c.pins.length >= 3) {
+            pins.textContent = "[Com:" + c.pins[0] + " A:" + c.pins[1] + " B:" + c.pins[2] + "]";
+        } else if (c.type === "E" && c.pins.length >= 3) {
+            pins.textContent = "[P:" + c.pins[0] + " G:" + c.pins[1] + " K:" + c.pins[2] + "]";
         } else {
             pins.textContent = "[" + c.pins.join(" → ") + "]";
         }
@@ -483,15 +617,16 @@ function (event, funcs) {
                 if (v) { c.val = v; commitEdit(); }
             });
             insp.appendChild(inp);
-        } else if (c.type === "D" || c.type === "Q" || c.type === "J" || c.type === "M" || c.type === "O" || c.type === "W" || c.type === "X") {
+        } else if (c.type === "D" || c.type === "Q" || c.type === "J" || c.type === "M" || c.type === "O" || c.type === "W" || c.type === "X" || c.type === "E") {
             const listMap = {
-                D: ["1N4148", "1N914", "1N34A", "LED_RED", "LED_GRN", "BAT41", "1N4001"],
+                D: ["1N4148", "1N914", "1N34A", "LED_RED", "LED_GRN", "BAT41", "1N4001", "Z3V3", "Z5V1"],
                 Q: ["2N5088", "BC108", "2N3904", "2N2222", "AC128", "2N3906", "MPSA18"],
                 J: ["J201", "2N5457", "MPF102", "2N5485"],
                 M: ["BS170", "2N7000", "IRF510"],
                 O: ["TL072", "LM308", "JRC4558", "LM741", "NE5532"],
                 W: Object.keys(WIRE_COLORS),
-                X: ["IN", "OUT"]
+                X: ["IN", "OUT"],
+                E: ["12AU7", "12AX7", "6418"]
             };
             const sel = document.createElement("select");
             sel.className = "bb-select";
@@ -509,6 +644,128 @@ function (event, funcs) {
                 renderInspector();
             });
             insp.appendChild(sel);
+        } else if (c.type === "S") {
+            const selPos = document.createElement("select");
+            selPos.className = "bb-select";
+            [["A", "Pos A"], ["B", "Pos B"]].forEach(pair => {
+                const o = document.createElement("option");
+                o.value = pair[0]; o.textContent = pair[1];
+                if (pair[0] === ((c.val || "A").toUpperCase() === "B" ? "B" : "A")) o.selected = true;
+                selPos.appendChild(o);
+            });
+            selPos.addEventListener("mousedown", e => e.stopPropagation());
+            selPos.addEventListener("change", () => { c.val = selPos.value; commitEdit(); });
+            insp.appendChild(selPos);
+
+            const selK = document.createElement("select");
+            selK.className = "bb-select";
+            [["", "Static"], ["1", "Knob 1"], ["2", "Knob 2"], ["3", "Knob 3"], ["4", "Knob 4"]].forEach(pair => {
+                const o = document.createElement("option");
+                o.value = pair[0]; o.textContent = pair[1];
+                if (pair[0] === (c.extra || "")) o.selected = true;
+                selK.appendChild(o);
+            });
+            selK.addEventListener("mousedown", e => e.stopPropagation());
+            selK.addEventListener("change", () => { c.extra = selK.value; commitEdit(); });
+            insp.appendChild(selK);
+
+            const tog = document.createElement("button");
+            tog.type = "button";
+            tog.className = "bb-btn-sm";
+            tog.textContent = "Toggle A/B";
+            tog.addEventListener("mousedown", e => e.stopPropagation());
+            tog.addEventListener("click", () => {
+                c.val = ((c.val || "A").toUpperCase() === "B") ? "A" : "B";
+                commitEdit();
+                renderInspector();
+            });
+            insp.appendChild(tog);
+        } else if (c.type === "B") {
+            const selM = document.createElement("select");
+            selM.className = "bb-select";
+            ["PT2399", "MN3005"].forEach(m => {
+                const o = document.createElement("option");
+                o.value = m; o.textContent = m;
+                if (m === (c.val || "PT2399").toUpperCase()) o.selected = true;
+                selM.appendChild(o);
+            });
+            selM.addEventListener("mousedown", e => e.stopPropagation());
+            selM.addEventListener("change", () => { c.val = selM.value; commitEdit(); renderInspector(); });
+            insp.appendChild(selM);
+
+            const ep = (c.extra || "1,3").split(",");
+            const selR = document.createElement("select");
+            selR.className = "bb-select";
+            ["1", "2", "3", "4"].forEach(k => {
+                const o = document.createElement("option");
+                o.value = k; o.textContent = ((c.val === "MN3005") ? "Rate K" : "Time K") + k;
+                if (k === (ep[0] || "1")) o.selected = true;
+                selR.appendChild(o);
+            });
+            selR.addEventListener("mousedown", e => e.stopPropagation());
+            selR.addEventListener("change", () => {
+                const cur = (c.extra || "1,3").split(",");
+                c.extra = (c.val === "MN3005") ? (selR.value + "," + (cur[1] || "3")) : selR.value;
+                commitEdit();
+            });
+            insp.appendChild(selR);
+
+            if (c.val === "MN3005") {
+                const selD = document.createElement("select");
+                selD.className = "bb-select";
+                ["1", "2", "3", "4"].forEach(k => {
+                    const o = document.createElement("option");
+                    o.value = k; o.textContent = "Depth K" + k;
+                    if (k === (ep[1] || "3")) o.selected = true;
+                    selD.appendChild(o);
+                });
+                selD.addEventListener("mousedown", e => e.stopPropagation());
+                selD.addEventListener("change", () => {
+                    const cur = (c.extra || "1,3").split(",");
+                    c.extra = (cur[0] || "1") + "," + selD.value;
+                    commitEdit();
+                });
+                insp.appendChild(selD);
+            }
+        } else if (c.type === "A") {
+            const selM = document.createElement("select");
+            selM.className = "bb-select";
+            ["CA3080", "LM13700"].forEach(m => {
+                const o = document.createElement("option");
+                o.value = m; o.textContent = m;
+                if (m === (c.val || "CA3080").toUpperCase()) o.selected = true;
+                selM.appendChild(o);
+            });
+            selM.addEventListener("mousedown", e => e.stopPropagation());
+            selM.addEventListener("change", () => { c.val = selM.value; commitEdit(); });
+            insp.appendChild(selM);
+
+            if (c.pins.length < 4) {
+                const selK = document.createElement("select");
+                selK.className = "bb-select";
+                ["1", "2", "3", "4"].forEach(k => {
+                    const o = document.createElement("option");
+                    o.value = k; o.textContent = "Bias K" + k;
+                    if (k === (c.extra || "1")) o.selected = true;
+                    selK.appendChild(o);
+                });
+                selK.addEventListener("mousedown", e => e.stopPropagation());
+                selK.addEventListener("change", () => { c.extra = selK.value; commitEdit(); });
+                insp.appendChild(selK);
+            }
+        } else if (c.type === "T") {
+            const opts = c.pins.length >= 5 ? ["XFMR_CT"] : ["XFMR_1_1", "XFMR_1_2"];
+            const selM = document.createElement("select");
+            selM.className = "bb-select";
+            opts.forEach(m => {
+                const o = document.createElement("option");
+                o.value = m; o.textContent = m;
+                if (m === (c.val || opts[0]).toUpperCase()) o.selected = true;
+                selM.appendChild(o);
+            });
+            selM.addEventListener("mousedown", e => e.stopPropagation());
+            selM.addEventListener("change", () => { c.val = selM.value; commitEdit(); });
+            insp.appendChild(selM);
         } else if (c.type === "V") {
             const isLfo = c.val === "OPTO_LFO" || c.pins.length < 4;
             if (!isLfo) {
@@ -645,13 +902,20 @@ function (event, funcs) {
         st.pendingPins.push(holeName);
         if (st.pendingPins.length >= pinInfo.pins) {
             st.undoStack.push(serializeDSL(st.components));
-            const needExtra = (st.tool === "P") || (st.tool === "V" && st.toolVal === "OPTO_LFO");
+            let extraVal = "";
+            if (st.tool === "P") extraVal = st.toolExtra || "1,A";
+            else if (st.tool === "V" && st.toolVal === "OPTO_LFO") extraVal = st.toolExtra || "1,3";
+            else if (st.tool === "B") {
+                const ep = (st.toolExtra || "1,3").split(",");
+                extraVal = (st.toolVal === "MN3005") ? ((ep[0] || "1") + "," + (ep[1] || "3")) : (ep[0] || "1");
+            } else if (st.tool === "S" && st.toolExtra) extraVal = st.toolExtra;
+            else if (st.tool === "A" && st.toolExtra) extraVal = st.toolExtra;
             const newComp = {
                 type: st.tool,
                 id: nextIdFor(st.tool, st.toolVal),
                 pins: st.pendingPins.slice(),
                 val: st.toolVal,
-                extra: needExtra ? st.toolExtra : ""
+                extra: extraVal
             };
             st.components.push(newComp);
             st.selectedIdx = st.components.length - 1;
@@ -766,8 +1030,9 @@ function (event, funcs) {
                 g.appendChild(svgEl("circle", { cx: mx - 2, cy: my - 2, r: 2.3, fill: "#ffffff", opacity: "0.65" }));
             } else {
                 const bg = svgEl("g", { transform: "translate(" + mx + "," + my + ") rotate(" + ang.toFixed(1) + ")" });
-                const bodyCol = comp.val === "1N34A" ? "#f59e0b" : (comp.val === "1N4001" ? "#1e293b" : "#ea580c");
-                const bandCol = comp.val === "1N4001" ? "#e2e8f0" : "#111827";
+                const isZener = comp.val === "Z3V3" || comp.val === "Z5V1";
+                const bodyCol = isZener ? "#0284c7" : (comp.val === "1N34A" ? "#f59e0b" : (comp.val === "1N4001" ? "#1e293b" : "#ea580c"));
+                const bandCol = (comp.val === "1N4001" || isZener) ? "#e2e8f0" : "#111827";
                 bg.appendChild(svgEl("rect", { x: -10, y: -4, width: 20, height: 8, rx: 2.5, fill: bodyCol, stroke: "#0f172a", "stroke-width": 0.9 }));
                 bg.appendChild(svgEl("rect", { x: 4.5, y: -3.7, width: 3, height: 7.4, fill: bandCol }));
                 g.appendChild(bg);
@@ -871,6 +1136,97 @@ function (event, funcs) {
             g.appendChild(svgEl("circle", { cx: cx - 11, cy, r: 3, fill: isLfo ? "#f59e0b" : "#ef4444", stroke: "#fef08a", "stroke-width": 0.6 }));
             const lbl = svgEl("text", { x: cx + 3.5, y: cy + 2.8, "text-anchor": "middle", "font-size": "6.8", "font-weight": "700", fill: "#e2e8f0" });
             lbl.textContent = isLfo ? "LFO-OPT" : comp.val;
+            g.appendChild(lbl);
+        } else if (comp.type === "S") {
+            // Miniature SPDT Toggle Switch (Com, Throw A, Throw B)
+            const pc = pts[0], pa = pts[1], pb = pts[2];
+            const cx = (pc.x + pa.x + pb.x) / 3;
+            const cy = (pc.y + pa.y + pb.y) / 3 - 7;
+            const isB = (comp.val || "A").toUpperCase() === "B";
+            [pc, pa, pb].forEach((pt, pi) => {
+                g.appendChild(svgEl("line", { x1: pt.x, y1: pt.y, x2: cx, y2: cy, stroke: "#64748b", "stroke-width": 1.8 }));
+                g.appendChild(svgEl("circle", { cx: pt.x, cy: pt.y, r: 2.2, fill: pi === 0 ? "#f59e0b" : ((pi === 2 && isB) || (pi === 1 && !isB) ? "#22c55e" : "#94a3b8") }));
+            });
+            g.appendChild(svgEl("rect", { x: cx - 13, y: cy - 8, width: 26, height: 16, rx: 3, fill: "#334155", stroke: "#94a3b8", "stroke-width": 1.2 }));
+            // Metallic bat toggle lever
+            const tiltX = isB ? (cx + 6) : (cx - 6);
+            g.appendChild(svgEl("circle", { cx, cy, r: 4, fill: "#cbd5e1", stroke: "#0f172a", "stroke-width": 0.8 }));
+            g.appendChild(svgEl("line", { x1: cx, y1: cy, x2: tiltX, y2: cy - 6, stroke: "#f8fafc", "stroke-width": 2.6, "stroke-linecap": "round" }));
+            const lbl = svgEl("text", { x: cx, y: cy - 10, "text-anchor": "middle", "font-size": "7.5", "font-weight": "800", fill: "#334155", stroke: "#f1efe8", "stroke-width": "2.2", "paint-order": "stroke" });
+            lbl.textContent = comp.id + (comp.extra ? (" K" + comp.extra) : (" " + (isB ? "B" : "A")));
+            g.appendChild(lbl);
+        } else if (comp.type === "B") {
+            // Wide DIP Analog Delay / BBD IC (PT2399 / MN3005)
+            const pIn = pts[0], pOut = pts[1];
+            const cx = (pIn.x + pOut.x) * 0.5;
+            const cy = (pIn.y + pOut.y) * 0.5;
+            const isBbd = (comp.val || "").toUpperCase() === "MN3005";
+            g.appendChild(svgEl("line", { x1: pIn.x, y1: pIn.y, x2: cx, y2: cy, stroke: "#94a3b8", "stroke-width": 2 }));
+            g.appendChild(svgEl("line", { x1: pOut.x, y1: pOut.y, x2: cx, y2: cy, stroke: "#94a3b8", "stroke-width": 2 }));
+            g.appendChild(svgEl("circle", { cx: pIn.x, cy: pIn.y, r: 2.4, fill: "#38bdf8" }));
+            g.appendChild(svgEl("circle", { cx: pOut.x, cy: pOut.y, r: 2.4, fill: "#4ade80" }));
+            g.appendChild(svgEl("rect", { x: cx - 24, y: cy - 11, width: 48, height: 22, rx: 2.5, fill: isBbd ? "#1e1b4b" : "#172554", stroke: isBbd ? "#818cf8" : "#38bdf8", "stroke-width": 1.2 }));
+            g.appendChild(svgEl("circle", { cx: cx - 19, cy, r: 2.4, fill: "#64748b" }));
+            const lbl = svgEl("text", { x: cx + 2, y: cy + 3, "text-anchor": "middle", "font-size": "7.5", "font-weight": "800", fill: "#e0f2fe" });
+            lbl.textContent = comp.val || "PT2399";
+            g.appendChild(lbl);
+        } else if (comp.type === "A") {
+            // Operational Transconductance Amplifier IC (CA3080 / LM13700)
+            let cx = 0, cy = 0;
+            pts.forEach(pt => { cx += pt.x; cy += pt.y; });
+            cx /= pts.length; cy /= pts.length;
+            const pLabels = ["+", "-", "O", "Ib"];
+            pts.forEach((pt, pi) => {
+                g.appendChild(svgEl("line", { x1: pt.x, y1: pt.y, x2: cx, y2: cy, stroke: pi === 3 ? "#f59e0b" : "#94a3b8", "stroke-width": 1.9 }));
+                const t = svgEl("text", { x: pt.x, y: pt.y - 5, "text-anchor": "middle", "font-size": "7", "font-weight": "800", fill: pi === 3 ? "#d97706" : "#059669" });
+                t.textContent = pLabels[pi] || "";
+                g.appendChild(t);
+            });
+            g.appendChild(svgEl("rect", { x: cx - 20, y: cy - 11, width: 40, height: 22, rx: 2.5, fill: "#064e3b", stroke: "#34d399", "stroke-width": 1.2 }));
+            g.appendChild(svgEl("circle", { cx: cx - 15, cy, r: 2.2, fill: "#10b981" }));
+            const lbl = svgEl("text", { x: cx + 2, y: cy + 2.8, "text-anchor": "middle", "font-size": "7.2", "font-weight": "800", fill: "#ecfdf5" });
+            lbl.textContent = comp.val || "CA3080";
+            g.appendChild(lbl);
+        } else if (comp.type === "T") {
+            // Vintage Steel-Core Copper-Wound Audio Transformer (4-pin or 5-pin CT)
+            let cx = 0, cy = 0;
+            pts.forEach(pt => { cx += pt.x; cy += pt.y; });
+            cx /= pts.length; cy /= pts.length;
+            pts.forEach((pt, pi) => {
+                const isSec = pi >= 2;
+                g.appendChild(svgEl("line", { x1: pt.x, y1: pt.y, x2: cx, y2: cy, stroke: isSec ? "#f59e0b" : "#94a3b8", "stroke-width": 1.9 }));
+                g.appendChild(svgEl("circle", { cx: pt.x, cy: pt.y, r: 2.2, fill: isSec ? "#f59e0b" : "#cbd5e1" }));
+            });
+            g.appendChild(svgEl("rect", { x: cx - 18, y: cy - 13, width: 36, height: 26, rx: 3, fill: "#334155", stroke: "#94a3b8", "stroke-width": 1.3 }));
+            // Twin copper bobbins + center lamination core bar
+            g.appendChild(svgEl("rect", { x: cx - 14, y: cy - 9, width: 11, height: 18, rx: 1.5, fill: "#b45309", stroke: "#f59e0b", "stroke-width": 0.8 }));
+            g.appendChild(svgEl("rect", { x: cx + 3, y: cy - 9, width: 11, height: 18, rx: 1.5, fill: "#b45309", stroke: "#f59e0b", "stroke-width": 0.8 }));
+            g.appendChild(svgEl("line", { x1: cx, y1: cy - 11, x2: cx, y2: cy + 11, stroke: "#cbd5e1", "stroke-width": 1.5 }));
+            const lbl = svgEl("text", { x: cx, y: cy - 15, "text-anchor": "middle", "font-size": "7.5", "font-weight": "800", fill: "#78350f", stroke: "#f1efe8", "stroke-width": "2.2", "paint-order": "stroke" });
+            lbl.textContent = comp.val || "XFMR";
+            g.appendChild(lbl);
+        } else if (comp.type === "E") {
+            // Glowing Starved-Plate Glass Vacuum Triode Tube (Plate, Grid, Cathode)
+            const pp = pts[0], pg = pts[1], pk = pts[2];
+            const cx = (pp.x + pg.x + pk.x) / 3;
+            const cy = (pp.y + pg.y + pk.y) / 3 - 13;
+            [pp, pg, pk].forEach((pt, pi) => {
+                g.appendChild(svgEl("line", { x1: pt.x, y1: pt.y, x2: cx, y2: cy + 8, stroke: "#94a3b8", "stroke-width": 1.8 }));
+                const t = svgEl("text", { x: pt.x, y: pt.y + 9, "text-anchor": "middle", "font-size": "7", "font-weight": "800", fill: "#9a3412" });
+                t.textContent = ["P", "G", "K"][pi];
+                g.appendChild(t);
+            });
+            // Warm glowing filament halo
+            g.appendChild(svgEl("circle", { cx, cy: cy + 2, r: 9.5, fill: "#fb923c", opacity: "0.35" }));
+            // Glass envelope dome
+            g.appendChild(svgEl("rect", { x: cx - 10, y: cy - 14, width: 20, height: 24, rx: 9, fill: "rgba(30,41,59,0.82)", stroke: "#cbd5e1", "stroke-width": 1.3 }));
+            // Silver getter crown at top
+            g.appendChild(svgEl("path", { d: "M " + (cx - 7.5) + " " + (cy - 7) + " A 7.5 7 0 0 1 " + (cx + 7.5) + " " + (cy - 7), fill: "#94a3b8", opacity: "0.6" }));
+            // Glowing orange-gold heater core
+            g.appendChild(svgEl("circle", { cx, cy: cy + 2, r: 4.2, fill: "#f97316" }));
+            g.appendChild(svgEl("circle", { cx, cy: cy + 2, r: 2, fill: "#fef08a" }));
+            const lbl = svgEl("text", { x: cx, y: cy - 16, "text-anchor": "middle", "font-size": "8", "font-weight": "800", fill: "#9a3412", stroke: "#f1efe8", "stroke-width": "2.2", "paint-order": "stroke" });
+            lbl.textContent = comp.id + " " + comp.val;
             g.appendChild(lbl);
         } else if (comp.type === "X") {
             // Breadboard-mount 1/4" TS Audio Jack (Tip = signal, Sleeve = GND)
@@ -1197,7 +1553,7 @@ function (event, funcs) {
                         const hasOut = st.components.some(c => c.type === "X" && (c.val || "").toUpperCase() === "OUT");
                         if (hasIn && !hasOut) st.toolVal = "OUT";
                     }
-                    if (TOOL_DEFAULTS[t].extra) st.toolExtra = TOOL_DEFAULTS[t].extra;
+                    if (TOOL_DEFAULTS[t].extra !== undefined) st.toolExtra = TOOL_DEFAULTS[t].extra;
                 }
                 toolBtns.forEach(b => b.classList.toggle("active", b === btn));
                 renderToolOptions();

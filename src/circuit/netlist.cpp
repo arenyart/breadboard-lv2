@@ -357,6 +357,62 @@ CompiledNetlist compileBreadboardNetlist(const std::string& dsl) {
                 dsu.unite(comp.strip_ids[1], kStripGND);
             }
             net.components.push_back(std::move(comp));
+        } else if (type_str == "S" || type_str == "SW" || type_str == "SWITCH") {
+            if (comp.strip_ids.size() < 3) continue;
+            comp.type = CompType::Switch;
+            std::string pos = trimUpper(val_str);
+            comp.model = (pos == "B" || pos == "1") ? "B" : "A";
+            comp.pot_index = -1; // static toggle unless extra binds knob 1..4
+            if (!extra.empty()) {
+                int idx = parseSmallInt(trimRaw(extra).c_str()) - 1;
+                if (idx >= 0 && idx <= 3) comp.pot_index = idx;
+            }
+            net.components.push_back(std::move(comp));
+        } else if (type_str == "B" || type_str == "BBD" || type_str == "DELAY") {
+            if (comp.strip_ids.size() < 2) continue;
+            comp.type = CompType::Delay;
+            comp.model = val_str.empty() ? "PT2399" : trimUpper(val_str);
+            comp.pot_index = 0;  // Default Time/Rate = Pot 1
+            comp.pot_index2 = 2; // Default Depth = Pot 3
+            if (!extra.empty()) {
+                auto ep = split(extra, ',');
+                if (!ep.empty()) {
+                    int idx = parseSmallInt(trimRaw(ep[0]).c_str()) - 1;
+                    if (idx >= 0 && idx <= 3) comp.pot_index = idx;
+                }
+                if (ep.size() >= 2) {
+                    int idx2 = parseSmallInt(trimRaw(ep[1]).c_str()) - 1;
+                    if (idx2 >= 0 && idx2 <= 3) comp.pot_index2 = idx2;
+                }
+            }
+            net.components.push_back(std::move(comp));
+        } else if (type_str == "A" || type_str == "OTA") {
+            if (comp.strip_ids.size() < 3) continue;
+            comp.type = CompType::OTA;
+            comp.model = val_str.empty() ? "CA3080" : trimUpper(val_str);
+            comp.pot_index = -1; // 4-pin uses real Iabc pin; 3-pin can bind knob 1..4
+            if (!extra.empty()) {
+                int idx = parseSmallInt(trimRaw(extra).c_str()) - 1;
+                if (idx >= 0 && idx <= 3) comp.pot_index = idx;
+            }
+            net.components.push_back(std::move(comp));
+        } else if (type_str == "T" || type_str == "XFMR") {
+            std::string mdl = val_str.empty() ? "XFMR_1_1" : trimUpper(val_str);
+            bool is_ct = (mdl == "XFMR_CT" || comp.strip_ids.size() >= 5);
+            if (is_ct) {
+                if (comp.strip_ids.size() < 5) continue;
+                mdl = "XFMR_CT";
+            } else {
+                if (comp.strip_ids.size() < 4) continue;
+            }
+            comp.type = CompType::Transformer;
+            comp.model = mdl;
+            net.components.push_back(std::move(comp));
+        } else if (type_str == "E" || type_str == "TUBE" || type_str == "VALVE") {
+            if (comp.strip_ids.size() < 3) continue;
+            comp.type = CompType::Tube;
+            comp.model = val_str.empty() ? "12AU7" : trimUpper(val_str);
+            net.components.push_back(std::move(comp));
         }
     }
 

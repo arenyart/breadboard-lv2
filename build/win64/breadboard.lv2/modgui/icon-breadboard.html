@@ -44,7 +44,18 @@
         <option value="15">16 · Optical Compressor (VTL5C1 Vactrol)</option>
         <option value="16">17 · Klon Centaur (Dual-Path Ge OD)</option>
         <option value="17">18 · Marshall Bluesbreaker (4-Diode OD)</option>
-        <option value="18">19 · Blank Breadboard (Bypass)</option>
+        <option value="18">19 · Ibanez Tube Screamer (TS808)</option>
+        <option value="19">20 · Harmonic Percolator (Ge+Si + Sw)</option>
+        <option value="20">21 · Tone Bender MkII (3x AC128 Ge)</option>
+        <option value="21">22 · Colorsound Power Boost (Baxandall)</option>
+        <option value="22">23 · Uni-Vibe (Optical Phase Chorus/Vib)</option>
+        <option value="23">24 · Optical Auto-Wah (Envelope Filter)</option>
+        <option value="24">25 · Lo-Fi Analog Delay (PT2399)</option>
+        <option value="25">26 · BBD Analog Chorus (MN3005)</option>
+        <option value="26">27 · Tycobrahe Octavia (Xfmr Octave)</option>
+        <option value="27">28 · MXR Dyna Comp (CA3080 OTA)</option>
+        <option value="28">29 · Valvecaster 9V Tube OD (12AU7)</option>
+        <option value="29">30 · Blank Breadboard (Bypass)</option>
       </select>
     </div>
 
@@ -104,13 +115,18 @@
       <button type="button" class="bb-tool" data-tool="R" title="Place Resistor (2 clicks)">Res</button>
       <button type="button" class="bb-tool" data-tool="C" title="Place Capacitor (2 clicks)">Cap</button>
       <button type="button" class="bb-tool" data-tool="L" title="Place Inductor (2 clicks)">Ind</button>
-      <button type="button" class="bb-tool" data-tool="D" title="Place Diode: Anode -> Cathode">Diode</button>
+      <button type="button" class="bb-tool" data-tool="D" title="Place Diode / Zener: Anode -> Cathode">Diode</button>
       <button type="button" class="bb-tool" data-tool="Q" title="Place BJT Transistor: C -> B -> E">BJT</button>
       <button type="button" class="bb-tool" data-tool="J" title="Place N-Ch JFET: Drain -> Gate -> Source">JFET</button>
       <button type="button" class="bb-tool" data-tool="M" title="Place N-Ch MOSFET: Drain -> Gate -> Source">MOS</button>
       <button type="button" class="bb-tool" data-tool="O" title="Place Op-Amp: +In -> -In -> Out">OpAmp</button>
       <button type="button" class="bb-tool" data-tool="V" title="Place Optocoupler / Vactrol (4-pin VTL5C1/C3 or 2-pin LFO)">Opto</button>
       <button type="button" class="bb-tool" data-tool="P" title="Place Potentiometer: Lug1 -> Wiper -> Lug3">Pot</button>
+      <button type="button" class="bb-tool" data-tool="S" title="Place SPDT Switch: Com -> ThrowA -> ThrowB">Sw</button>
+      <button type="button" class="bb-tool" data-tool="B" title="Place Analog Delay / BBD IC: In -> Out (PT2399 / MN3005)">Delay</button>
+      <button type="button" class="bb-tool" data-tool="A" title="Place OTA IC: +In -> -In -> Out [-> Iabc] (CA3080 / LM13700)">OTA</button>
+      <button type="button" class="bb-tool" data-tool="T" title="Place Audio Transformer: P1 -> P2 -> S1 [-> CT] -> S2">Xfmr</button>
+      <button type="button" class="bb-tool" data-tool="E" title="Place Vacuum Triode: Plate -> Grid -> Cathode (12AU7 / 12AX7 / 6418)">Tube</button>
     </div>
 
     <div class="bb-tool-opts" data-bb="tool-opts">
